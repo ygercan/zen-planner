@@ -46,4 +46,4 @@ jobs:
           releaseName: Zen Planner Tauri v__VERSION__
           releaseBody: 'Tauri v2 masaüstü sürümü (Windows & macOS).'
           releaseDraft: false
-          prerelease: false
+          prerelease: true
