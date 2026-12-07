@@ -1,14 +1,17 @@
 import { FormEvent, useState } from 'react'
-import { ArrowRight, Check, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { WEEK_DAYS } from '../data/seedData'
 import { usePlanner } from '../store/PlannerContext'
 import { TaskPriority } from '../types/planner'
 
 export function WorkView() {
-  const { state, toggleTask, addTask, deleteTask, moveCarryoverToToday } = usePlanner()
+  const { state, toggleTask, addTask, updateTask, deleteTask, moveCarryoverToToday } = usePlanner()
   const [viewMode, setViewMode] = useState<'day' | 'week'>('day')
   const [title, setTitle] = useState('')
   const [priority, setPriority] = useState<TaskPriority>('medium')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editPriority, setEditPriority] = useState<TaskPriority>('medium')
 
   const workAgenda = state.tasks.filter((t) => t.category === 'work' && !t.carryover)
   const carryoverTasks = state.tasks.filter((t) => t.carryover && !t.done)
@@ -18,6 +21,13 @@ export function WorkView() {
     if (!title.trim()) return
     addTask(title, 'work', priority, '2026-12-07')
     setTitle('')
+  }
+
+  const saveEdit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!editingId || !editTitle.trim()) return
+    updateTask(editingId, { title: editTitle, priority: editPriority })
+    setEditingId(null)
   }
 
   const priorityBadge: Record<TaskPriority, { label: string; dot: string }> = {
@@ -113,53 +123,105 @@ export function WorkView() {
               </p>
             ) : (
               <ul className="space-y-2.5">
-                {workAgenda.map((task) => (
-                  <li
-                    key={task.id}
-                    className="group flex items-center justify-between gap-3 rounded-2xl border border-black/[0.05] bg-white px-4 py-3 transition hover:bg-[#FAF9F6]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleTask(task.id)}
-                      className="flex flex-1 items-center gap-3 text-left"
-                    >
-                      <span
-                        className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border transition ${
-                          task.done
-                            ? 'border-[#5B8A68] bg-[#5B8A68] text-white'
-                            : 'border-black/20 bg-white'
-                        }`}
+                {workAgenda.map((task) =>
+                  editingId === task.id ? (
+                    <li key={task.id}>
+                      <form
+                        onSubmit={saveEdit}
+                        className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#1C1B19]/20 bg-[#F7F5F0] p-2.5"
                       >
-                        {task.done && <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
-                      </span>
-                      <span
-                        className={`text-sm ${
-                          task.done ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
-                        }`}
-                      >
-                        {task.title}
-                      </span>
-                    </button>
-
-                    <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F4F2ED] px-2.5 py-0.5 text-[11px] font-medium text-[#66635C]">
-                        <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: priorityBadge[task.priority].dot }}
+                        <input
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          autoFocus
+                          className="min-w-[160px] flex-1 rounded-xl bg-white px-3 py-1.5 text-xs text-[#1C1B19] focus:outline-none"
                         />
-                        {priorityBadge[task.priority].label}
-                      </span>
+                        <select
+                          value={editPriority}
+                          onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
+                          className="rounded-xl bg-white px-2.5 py-1.5 text-xs text-[#1C1B19] focus:outline-none"
+                        >
+                          <option value="high">Yüksek</option>
+                          <option value="medium">Orta</option>
+                          <option value="low">Düşük</option>
+                        </select>
+                        <button
+                          type="submit"
+                          className="rounded-xl bg-[#1C1B19] px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Kaydet
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="p-1 text-[#7A7770]"
+                          aria-label="İptal"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    </li>
+                  ) : (
+                    <li
+                      key={task.id}
+                      className="group flex items-center justify-between gap-3 rounded-2xl border border-black/[0.05] bg-white px-4 py-3 transition hover:bg-[#FAF9F6]"
+                    >
                       <button
                         type="button"
-                        onClick={() => deleteTask(task.id)}
-                        className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
-                        aria-label="Sil"
+                        onClick={() => toggleTask(task.id)}
+                        className="flex flex-1 items-center gap-3 text-left"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <span
+                          className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border transition ${
+                            task.done
+                              ? 'border-[#5B8A68] bg-[#5B8A68] text-white'
+                              : 'border-black/20 bg-white'
+                          }`}
+                        >
+                          {task.done && <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
+                        </span>
+                        <span
+                          className={`text-sm ${
+                            task.done ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
+                          }`}
+                        >
+                          {task.title}
+                        </span>
                       </button>
-                    </div>
-                  </li>
-                ))}
+
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#F4F2ED] px-2.5 py-0.5 text-[11px] font-medium text-[#66635C]">
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: priorityBadge[task.priority].dot }}
+                          />
+                          {priorityBadge[task.priority].label}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(task.id)
+                            setEditTitle(task.title)
+                            setEditPriority(task.priority)
+                          }}
+                          className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"
+                          aria-label="Düzenle"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteTask(task.id)}
+                          className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
+                          aria-label="Sil"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </li>
+                  ),
+                )}
               </ul>
             )}
           </div>

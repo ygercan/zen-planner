@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Droplets, Minus, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Droplets, Minus, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { ProgressRing } from '../components/ProgressRing'
 import { ZenStones } from '../components/ZenStones'
 import { WEEK_DAYS } from '../data/seedData'
@@ -15,10 +15,16 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     setSelectedDayIndex,
     toggleTask,
     addTask,
+    updateTask,
     deleteTask,
     toggleSchedule,
     addSchedule,
+    updateSchedule,
+    deleteSchedule,
     toggleTrackerCheck,
+    addTrackerCheck,
+    updateTrackerCheck,
+    deleteTrackerCheck,
     changeWater,
     setMood,
     toggleRoutineStep,
@@ -28,6 +34,18 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const [privateDraft, setPrivateDraft] = useState('')
   const [schedTime, setSchedTime] = useState('16:00')
   const [schedTitle, setSchedTitle] = useState('')
+  const [trackerDraft, setTrackerDraft] = useState('')
+
+  // Satır içi düzenleme state'leri
+  const [editTaskId, setEditTaskId] = useState<string | null>(null)
+  const [editTaskTitle, setEditTaskTitle] = useState('')
+
+  const [editSchedId, setEditSchedId] = useState<string | null>(null)
+  const [editSchedTime, setEditSchedTime] = useState('09:00')
+  const [editSchedTitle, setEditSchedTitle] = useState('')
+
+  const [editTrackerId, setEditTrackerId] = useState<string | null>(null)
+  const [editTrackerLabel, setEditTrackerLabel] = useState('')
 
   const selectedDay = WEEK_DAYS[state.selectedDayIndex] ?? WEEK_DAYS[0]
   const workTasks = state.tasks.filter(
@@ -59,6 +77,34 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     setSchedTitle('')
   }
 
+  const handleAddTracker = (e: FormEvent) => {
+    e.preventDefault()
+    if (!trackerDraft.trim()) return
+    addTrackerCheck(trackerDraft)
+    setTrackerDraft('')
+  }
+
+  const saveTaskEdit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!editTaskId || !editTaskTitle.trim()) return
+    updateTask(editTaskId, { title: editTaskTitle })
+    setEditTaskId(null)
+  }
+
+  const saveSchedEdit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!editSchedId || !editSchedTitle.trim()) return
+    updateSchedule(editSchedId, { time: editSchedTime, title: editSchedTitle })
+    setEditSchedId(null)
+  }
+
+  const saveTrackerEdit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!editTrackerId || !editTrackerLabel.trim()) return
+    updateTrackerCheck(editTrackerId, editTrackerLabel)
+    setEditTrackerId(null)
+  }
+
   const moodOptions: { id: MoodLevel; label: string }[] = [
     { id: 'low', label: 'Düşük' },
     { id: 'mid', label: 'Orta' },
@@ -69,10 +115,9 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
 
   return (
     <div className="space-y-5">
-      {/* 1. Hero Bento Kartı: Gün, Zen Denge Taşları, Büyük Yüzde ve 4 Mini Bar */}
+      {/* 1. Hero Bento Kartı */}
       <section className="zen-card px-6 py-6 sm:px-8 sm:py-7">
         <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-3">
-          {/* Sol: Gün Başlığı */}
           <div className="space-y-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F2ED] px-3 py-1 text-xs font-medium text-[#7A7770]">
               <Sparkles className="h-3 w-3 text-[#5B8A68]" />
@@ -86,12 +131,10 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             </p>
           </div>
 
-          {/* Orta: Zen Denge Taşları */}
           <div className="flex justify-center">
             <ZenStones percentage={metrics.dailyPct} />
           </div>
 
-          {/* Sağ: Büyük % ve 4 Kategori Barı */}
           <div className="flex flex-col gap-3 md:items-end">
             <div className="flex items-baseline gap-2">
               <span className="font-display text-5xl font-bold tracking-tight text-[#1C1B19]">
@@ -220,40 +263,81 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             </div>
 
             <ul className="space-y-2.5">
-              {workTasks.map((task) => (
-                <li key={task.id} className="group flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleTask(task.id)}
-                    className="flex flex-1 items-start gap-2.5 text-left"
-                  >
-                    <span
-                      className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-md border transition ${
-                        task.done
-                          ? 'border-[#5B8A68] bg-[#5B8A68] text-white'
-                          : 'border-black/20 bg-white'
-                      }`}
+              {workTasks.map((task) =>
+                editTaskId === task.id ? (
+                  <li key={task.id}>
+                    <form onSubmit={saveTaskEdit} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={editTaskTitle}
+                        onChange={(e) => setEditTaskTitle(e.target.value)}
+                        autoFocus
+                        className="w-full rounded-lg bg-[#F4F2ED] px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                      >
+                        Kaydet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditTaskId(null)}
+                        className="p-1 text-[#7A7770]"
+                        aria-label="İptal"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </form>
+                  </li>
+                ) : (
+                  <li key={task.id} className="group flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleTask(task.id)}
+                      className="flex flex-1 items-start gap-2.5 text-left"
                     >
-                      {task.done && <Check className="h-3 w-3 stroke-[2.5]" />}
-                    </span>
-                    <span
-                      className={`text-[13px] leading-snug ${
-                        task.done ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
-                      }`}
-                    >
-                      {task.title}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteTask(task.id)}
-                    className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
-                    aria-label="Sil"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </li>
-              ))}
+                      <span
+                        className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-md border transition ${
+                          task.done
+                            ? 'border-[#5B8A68] bg-[#5B8A68] text-white'
+                            : 'border-black/20 bg-white'
+                        }`}
+                      >
+                        {task.done && <Check className="h-3 w-3 stroke-[2.5]" />}
+                      </span>
+                      <span
+                        className={`text-[13px] leading-snug ${
+                          task.done ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
+                        }`}
+                      >
+                        {task.title}
+                      </span>
+                    </button>
+                    <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditTaskId(task.id)
+                          setEditTaskTitle(task.title)
+                        }}
+                        className="text-[#9A968E] hover:text-[#1C1B19]"
+                        aria-label="Düzenle"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteTask(task.id)}
+                        className="text-[#9A968E] hover:text-[#D97E6A]"
+                        aria-label="Sil"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ),
+              )}
             </ul>
           </div>
 
@@ -283,40 +367,81 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             </div>
 
             <ul className="space-y-2.5">
-              {privateTasks.map((task) => (
-                <li key={task.id} className="group flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleTask(task.id)}
-                    className="flex flex-1 items-start gap-2.5 text-left"
-                  >
-                    <span
-                      className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-md border transition ${
-                        task.done
-                          ? 'border-[#D97E6A] bg-[#D97E6A] text-white'
-                          : 'border-black/20 bg-white'
-                      }`}
+              {privateTasks.map((task) =>
+                editTaskId === task.id ? (
+                  <li key={task.id}>
+                    <form onSubmit={saveTaskEdit} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={editTaskTitle}
+                        onChange={(e) => setEditTaskTitle(e.target.value)}
+                        autoFocus
+                        className="w-full rounded-lg bg-[#F4F2ED] px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                      >
+                        Kaydet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditTaskId(null)}
+                        className="p-1 text-[#7A7770]"
+                        aria-label="İptal"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </form>
+                  </li>
+                ) : (
+                  <li key={task.id} className="group flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleTask(task.id)}
+                      className="flex flex-1 items-start gap-2.5 text-left"
                     >
-                      {task.done && <Check className="h-3 w-3 stroke-[2.5]" />}
-                    </span>
-                    <span
-                      className={`text-[13px] leading-snug ${
-                        task.done ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
-                      }`}
-                    >
-                      {task.title}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteTask(task.id)}
-                    className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
-                    aria-label="Sil"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </li>
-              ))}
+                      <span
+                        className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-md border transition ${
+                          task.done
+                            ? 'border-[#D97E6A] bg-[#D97E6A] text-white'
+                            : 'border-black/20 bg-white'
+                        }`}
+                      >
+                        {task.done && <Check className="h-3 w-3 stroke-[2.5]" />}
+                      </span>
+                      <span
+                        className={`text-[13px] leading-snug ${
+                          task.done ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
+                        }`}
+                      >
+                        {task.title}
+                      </span>
+                    </button>
+                    <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditTaskId(task.id)
+                          setEditTaskTitle(task.title)
+                        }}
+                        className="text-[#9A968E] hover:text-[#1C1B19]"
+                        aria-label="Düzenle"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteTask(task.id)}
+                        className="text-[#9A968E] hover:text-[#D97E6A]"
+                        aria-label="Sil"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ),
+              )}
             </ul>
           </div>
 
@@ -410,15 +535,53 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             </span>
           </div>
 
-          <ul className="space-y-2.5">
+          <ul className="space-y-2">
             {state.schedule.map((block) => {
               const isDone = currentDayLog.doneScheduleIds.includes(block.id)
+              if (editSchedId === block.id) {
+                return (
+                  <li key={block.id}>
+                    <form onSubmit={saveSchedEdit} className="flex items-center gap-1.5 rounded-xl bg-[#F7F5F0] p-1.5">
+                      <input
+                        type="time"
+                        value={editSchedTime}
+                        onChange={(e) => setEditSchedTime(e.target.value)}
+                        className="rounded-lg bg-white px-2 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={editSchedTitle}
+                        onChange={(e) => setEditSchedTitle(e.target.value)}
+                        autoFocus
+                        className="w-full rounded-lg bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                      >
+                        Kaydet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditSchedId(null)}
+                        className="p-1 text-[#7A7770]"
+                        aria-label="İptal"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </form>
+                  </li>
+                )
+              }
               return (
-                <li key={block.id}>
+                <li
+                  key={block.id}
+                  className="group flex items-center justify-between gap-2 rounded-2xl px-2 py-1.5 transition hover:bg-[#F7F5F0]"
+                >
                   <button
                     type="button"
                     onClick={() => toggleSchedule(block.id)}
-                    className="flex w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-left transition hover:bg-[#F7F5F0]"
+                    className="flex flex-1 items-center gap-3 text-left"
                   >
                     <span
                       className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition ${
@@ -440,6 +603,28 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                       {block.title}
                     </span>
                   </button>
+                  <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditSchedId(block.id)
+                        setEditSchedTime(block.time)
+                        setEditSchedTitle(block.title)
+                      }}
+                      className="text-[#9A968E] hover:text-[#1C1B19]"
+                      aria-label="Düzenle"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteSchedule(block.id)}
+                      className="text-[#9A968E] hover:text-[#D97E6A]"
+                      aria-label="Sil"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </li>
               )
             })}
@@ -467,15 +652,44 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           <div>
             <h2 className="mb-4 font-display text-base font-semibold text-[#1C1B19]">Takipçiler</h2>
 
-            <ul className="mb-5 space-y-2.5">
+            <ul className="mb-3 space-y-2.5">
               {state.trackerChecks.map((item) => {
                 const isDone = currentDayLog.doneTrackerIds.includes(item.id)
+                if (editTrackerId === item.id) {
+                  return (
+                    <li key={item.id}>
+                      <form onSubmit={saveTrackerEdit} className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={editTrackerLabel}
+                          onChange={(e) => setEditTrackerLabel(e.target.value)}
+                          autoFocus
+                          className="w-full rounded-lg bg-[#F4F2ED] px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                        >
+                          Kaydet
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditTrackerId(null)}
+                          className="p-1 text-[#7A7770]"
+                          aria-label="İptal"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    </li>
+                  )
+                }
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className="group flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => toggleTrackerCheck(item.id)}
-                      className="flex w-full items-center gap-2.5 text-left"
+                      className="flex flex-1 items-center gap-2.5 text-left"
                     >
                       <span
                         className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-md border transition ${
@@ -494,10 +708,41 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                         {item.label}
                       </span>
                     </button>
+                    <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditTrackerId(item.id)
+                          setEditTrackerLabel(item.label)
+                        }}
+                        className="text-[#9A968E] hover:text-[#1C1B19]"
+                        aria-label="Düzenle"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteTrackerCheck(item.id)}
+                        className="text-[#9A968E] hover:text-[#D97E6A]"
+                        aria-label="Sil"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </li>
                 )
               })}
             </ul>
+
+            <form onSubmit={handleAddTracker} className="mb-4">
+              <input
+                type="text"
+                value={trackerDraft}
+                onChange={(e) => setTrackerDraft(e.target.value)}
+                placeholder="+ Takipçi ekle..."
+                className="w-full rounded-xl bg-[#F4F2ED] px-3 py-1.5 text-xs text-[#1C1B19] placeholder:text-[#8E8A82] focus:outline-none"
+              />
+            </form>
 
             {/* Su Takibi */}
             <div className="rounded-2xl bg-[#F7F5F0] p-3.5">

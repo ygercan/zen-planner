@@ -1,7 +1,7 @@
 {
   "name": "zen-planner",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Zen Planner — Sakin ve minimalist Türkçe yaşam planlayıcısı",
   "author": "Yusuf Gökhan Ercan",
   "type": "module",

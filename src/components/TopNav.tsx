@@ -2,21 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getVersion } from '@tauri-apps/api/app'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, Update } from '@tauri-apps/plugin-updater'
-import { Download, Monitor, Moon, RefreshCw, RotateCcw, Sparkles, Sun } from 'lucide-react'
+import { Download, Monitor, Moon, RefreshCw, RotateCcw, Settings, Sparkles, Sun } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
 import { TabId, ThemeMode } from '../types/planner'
-
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'today', label: 'Bugün' },
-  { id: 'work', label: 'İş' },
-  { id: 'calendar', label: 'Takvim' },
-  { id: 'groceries', label: 'Alışveriş' },
-  { id: 'selfcare', label: 'Bakım' },
-  { id: 'fitness', label: 'Spor' },
-  { id: 'habits', label: 'Alışkanlıklar' },
-  { id: 'notes', label: 'Notlar' },
-  { id: 'finance', label: 'Finans' },
-]
+import { SettingsModal } from './SettingsModal'
 
 type UpdateStatus =
   | { state: 'checking' }
@@ -37,8 +26,9 @@ export function TopNav({
   activeTab: TabId
   onChangeTab: (tab: TabId) => void
 }) {
-  const { state, metrics, setThemeMode, exportJson, resetDemo } = usePlanner()
+  const { state, metrics, modules, setThemeMode, exportJson, resetDemo } = usePlanner()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [appVersion, setAppVersion] = useState<string | null>(null)
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null)
   const pendingUpdateRef = useRef<Update | null>(null)
@@ -173,6 +163,17 @@ export function TopNav({
               <button
                 type="button"
                 onClick={() => {
+                  setSettingsOpen(true)
+                  setMenuOpen(false)
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#1C1B19] transition hover:bg-[#F4F2ED]"
+              >
+                <Settings className="h-3.5 w-3.5 text-[#7A7770]" />
+                Ayarlar & Modüller
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   exportJson()
                   setMenuOpen(false)
                 }}
@@ -196,29 +197,40 @@ export function TopNav({
           )}
         </div>
 
-        {/* Orta: 9 Modüllü Siyah Hap Navigasyon */}
+        {/* Orta: Modül Hap Navigasyonu */}
         <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full bg-white/85 p-1 shadow-xs ring-1 ring-black/[0.06]">
-          {TABS.map((tab) => {
-            const active = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onChangeTab(tab.id)}
-                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all ${
-                  active
-                    ? 'bg-[#1C1B19] text-white shadow-xs'
-                    : 'text-[#66635C] hover:bg-[#ECE9E2]/70 hover:text-[#1C1B19]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            )
-          })}
+          {modules
+            .filter((m) => m.enabled)
+            .map((tab) => {
+              const active = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onChangeTab(tab.id)}
+                  className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all ${
+                    active
+                      ? 'bg-[#1C1B19] text-white shadow-xs'
+                      : 'text-[#66635C] hover:bg-[#ECE9E2]/70 hover:text-[#1C1B19]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
         </nav>
 
-        {/* Sağ: Tema Geçişi & Günlük Denge Yüzdesi */}
+        {/* Sağ: Ayarlar, Tema Geçişi & Günlük Denge Yüzdesi */}
         <div className="flex flex-shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            title="Ayarlar"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#1C1B19] shadow-xs ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2]"
+          >
+            <Settings className="h-4 w-4 text-[#7A7770]" />
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -329,6 +341,7 @@ export function TopNav({
           </div>
         </div>
       )}
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </header>
   )
 }

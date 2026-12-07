@@ -1,4 +1,16 @@
-import { PlannerState } from '../types/planner'
+import { ModuleConfig, PlannerState } from '../types/planner'
+
+export const DEFAULT_MODULES: ModuleConfig[] = [
+  { id: 'today', label: 'Bugün', enabled: true },
+  { id: 'work', label: 'İş', enabled: true },
+  { id: 'calendar', label: 'Takvim', enabled: true },
+  { id: 'groceries', label: 'Alışveriş', enabled: true },
+  { id: 'selfcare', label: 'Bakım', enabled: true },
+  { id: 'fitness', label: 'Spor', enabled: true },
+  { id: 'habits', label: 'Alışkanlıklar', enabled: true },
+  { id: 'notes', label: 'Notlar', enabled: true },
+  { id: 'finance', label: 'Finans', enabled: true },
+]
 
 export const WEEK_DAYS = [
   { short: 'Pzt', full: 'Pazartesi', dateLabel: '7 Ara', iso: '2026-12-07' },
@@ -13,6 +25,7 @@ export const WEEK_DAYS = [
 export const seedData: PlannerState = {
   selectedDayIndex: 0,
   themeMode: 'system',
+  modules: DEFAULT_MODULES,
   waterGlasses: 6,
   waterGoal: 8,
   mood: 'high',

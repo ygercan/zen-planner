@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
 import { CalendarEvent } from '../types/planner'
 
@@ -21,12 +21,16 @@ const MONTHS_TR = [
 const DAYS_SHORT = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
 
 export function CalendarView() {
-  const { state, addEvent, deleteEvent } = usePlanner()
+  const { state, addEvent, updateEvent, deleteEvent } = usePlanner()
   const [year, setYear] = useState(2026)
   const [month, setMonth] = useState(11) // 11 = Aralık (0-indexed)
   const [selectedIso, setSelectedIso] = useState('2026-12-07')
   const [newTitle, setNewTitle] = useState('')
   const [newCategory, setNewCategory] = useState<CalendarEvent['category']>('work')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editCat, setEditCat] = useState<CalendarEvent['category']>('work')
+  const [editDate, setEditDate] = useState('')
 
   const firstDayJs = new Date(year, month, 1).getDay() // 0=Sun..6=Sat
   const offset = (firstDayJs + 6) % 7 // Pzt=0..Paz=6
@@ -212,21 +216,99 @@ export function CalendarView() {
           <p className="text-xs text-[#7A7770]">Bu ay için planlanmış etkinlik yok.</p>
         ) : (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            {monthHighlights.map((ev) => (
-              <div
-                key={ev.id}
-                className="flex items-center justify-between rounded-2xl bg-[#F7F5F0] px-3.5 py-2.5"
-              >
-                <div>
-                  <div className="text-xs font-semibold text-[#1C1B19]">{ev.title}</div>
-                  <div className="text-[11px] text-[#7A7770]">{ev.date}</div>
+            {monthHighlights.map((ev) =>
+              editingId === ev.id ? (
+                <form
+                  key={ev.id}
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (!editTitle.trim()) return
+                    updateEvent(ev.id, { title: editTitle, category: editCat, date: editDate })
+                    setEditingId(null)
+                  }}
+                  className="space-y-2 rounded-2xl border border-[#1C1B19]/20 bg-[#F7F5F0] p-3"
+                >
+                  <input
+                    type="text"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    autoFocus
+                    className="w-full rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      value={editDate}
+                      onChange={(e) => setEditDate(e.target.value)}
+                      className="flex-1 rounded-xl bg-white px-2 py-1 text-[11px] text-[#1C1B19] focus:outline-none"
+                    />
+                    <select
+                      value={editCat}
+                      onChange={(e) => setEditCat(e.target.value as CalendarEvent['category'])}
+                      className="rounded-xl bg-white px-2 py-1 text-[11px] text-[#1C1B19] focus:outline-none"
+                    >
+                      <option value="work">İş</option>
+                      <option value="private">Özel</option>
+                      <option value="fitness">Spor</option>
+                      <option value="selfcare">Bakım</option>
+                    </select>
+                  </div>
+                  <div className="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="rounded-lg p-1 text-[#7A7770] hover:bg-white"
+                      aria-label="İptal"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                    >
+                      Kaydet
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div
+                  key={ev.id}
+                  className="group flex items-center justify-between rounded-2xl bg-[#F7F5F0] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0 flex-1 pr-2">
+                    <div className="truncate text-xs font-semibold text-[#1C1B19]">{ev.title}</div>
+                    <div className="text-[11px] text-[#7A7770]">{ev.date}</div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(ev.id)
+                        setEditTitle(ev.title)
+                        setEditCat(ev.category)
+                        setEditDate(ev.date)
+                      }}
+                      className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"
+                      aria-label="Düzenle"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteEvent(ev.id)}
+                      className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
+                      aria-label="Sil"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: catColor[ev.category] }}
+                    />
+                  </div>
                 </div>
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: catColor[ev.category] }}
-                />
-              </div>
-            ))}
+              ),
+            )}
           </div>
         )}
       </div>

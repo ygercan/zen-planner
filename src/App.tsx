@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { TopNav } from './components/TopNav'
-import { PlannerProvider } from './store/PlannerContext'
+import { PlannerProvider, usePlanner } from './store/PlannerContext'
 import { TabId } from './types/planner'
 import { CalendarView } from './views/CalendarView'
 import { FinanceView } from './views/FinanceView'
@@ -13,7 +13,16 @@ import { TodayView } from './views/TodayView'
 import { WorkView } from './views/WorkView'
 
 function PlannerShell() {
+  const { modules } = usePlanner()
   const [activeTab, setActiveTab] = useState<TabId>('today')
+
+  useEffect(() => {
+    const activeMod = modules.find((m) => m.id === activeTab)
+    if (!activeMod || !activeMod.enabled) {
+      const firstEnabled = modules.find((m) => m.enabled)
+      if (firstEnabled) setActiveTab(firstEnabled.id)
+    }
+  }, [modules, activeTab])
 
   return (
     <div className="min-h-screen bg-[#F4F2ED] text-[#1C1B19]">

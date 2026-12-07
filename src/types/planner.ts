@@ -117,6 +117,12 @@ export interface BillItem {
 export type MoodLevel = 'low' | 'mid' | 'high'
 export type ThemeMode = 'system' | 'light' | 'dark'
 
+export interface ModuleConfig {
+  id: TabId
+  label: string
+  enabled: boolean
+}
+
 export interface DayLog {
   waterGlasses: number
   mood: MoodLevel
@@ -147,4 +153,5 @@ export interface PlannerState {
   selectedDayIndex: number // 0..6 (Pzt..Paz)
   themeMode: ThemeMode
   dayLogs?: Record<string, DayLog>
+  modules?: ModuleConfig[]
 }

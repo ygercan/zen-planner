@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { Check, Pencil, Plus, Trash2, Wallet } from 'lucide-react'
+import { Check, Pencil, Plus, Trash2, Wallet, X } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
 import { ExpenseCategory } from '../types/planner'
 
@@ -18,7 +18,17 @@ function formatTL(val: number): string {
 }
 
 export function FinanceView() {
-  const { state, addExpense, deleteExpense, toggleBill, setFinanceTargets } = usePlanner()
+  const {
+    state,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    toggleBill,
+    addBill,
+    updateBill,
+    deleteBill,
+    setFinanceTargets,
+  } = usePlanner()
   const [period, setPeriod] = useState<'month' | 'week'>('month')
   const [amount, setAmount] = useState('')
   const [title, setTitle] = useState('')
@@ -26,6 +36,19 @@ export function FinanceView() {
   const [editingBudget, setEditingBudget] = useState(false)
   const [budgetDraft, setBudgetDraft] = useState(String(state.monthlyBudget))
   const [incomeDraft, setIncomeDraft] = useState(String(state.monthlyIncome))
+
+  const [billName, setBillName] = useState('')
+  const [billAmount, setBillAmount] = useState('')
+  const [billDueDay, setBillDueDay] = useState('15')
+  const [editBillId, setEditBillId] = useState<string | null>(null)
+  const [editBillName, setEditBillName] = useState('')
+  const [editBillAmount, setEditBillAmount] = useState('')
+  const [editBillDay, setEditBillDay] = useState('1')
+
+  const [editExpenseId, setEditExpenseId] = useState<string | null>(null)
+  const [editExpTitle, setEditExpTitle] = useState('')
+  const [editExpAmount, setEditExpAmount] = useState('')
+  const [editExpCat, setEditExpCat] = useState<ExpenseCategory>('Market')
 
   const factor = period === 'month' ? 1 : 0.25
   const budget = Math.round(state.monthlyBudget * factor)
@@ -270,15 +293,116 @@ export function FinanceView() {
             </span>
           </div>
 
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const num = Number(billAmount)
+              const day = Number(billDueDay) || 1
+              if (!billName.trim() || !num || num <= 0) return
+              addBill(billName, num, day)
+              setBillName('')
+              setBillAmount('')
+            }}
+            className="mb-4 flex flex-wrap gap-1.5 rounded-2xl bg-[#F7F5F0] p-2.5"
+          >
+            <input
+              type="text"
+              value={billName}
+              onChange={(e) => setBillName(e.target.value)}
+              placeholder="Fatura adı..."
+              className="min-w-[110px] flex-1 rounded-xl bg-white px-2.5 py-1.5 text-xs text-[#1C1B19] focus:outline-none"
+            />
+            <input
+              type="number"
+              min={1}
+              value={billAmount}
+              onChange={(e) => setBillAmount(e.target.value)}
+              placeholder="₺"
+              className="w-20 rounded-xl bg-white px-2.5 py-1.5 text-xs text-[#1C1B19] focus:outline-none"
+            />
+            <input
+              type="number"
+              min={1}
+              max={31}
+              value={billDueDay}
+              onChange={(e) => setBillDueDay(e.target.value)}
+              title="Son ödeme günü"
+              className="w-12 rounded-xl bg-white px-2 py-1.5 text-center text-xs text-[#1C1B19] focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-[#1C1B19] px-3 py-1.5 text-xs font-semibold text-white"
+              aria-label="Fatura ekle"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </form>
+
           <ul className="space-y-2.5">
-            {state.bills.map((bill) => (
-              <li key={bill.id}>
-                <button
-                  type="button"
-                  onClick={() => toggleBill(bill.id)}
-                  className="flex w-full items-center justify-between rounded-2xl border border-black/[0.05] px-3.5 py-3 text-left transition hover:bg-[#FAF9F6]"
+            {state.bills.map((bill) =>
+              editBillId === bill.id ? (
+                <li key={bill.id}>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const amt = Number(editBillAmount)
+                      const day = Number(editBillDay) || 1
+                      if (!editBillName.trim() || !amt || amt <= 0) return
+                      updateBill(bill.id, { name: editBillName, amount: amt, dueDay: day })
+                      setEditBillId(null)
+                    }}
+                    className="space-y-2 rounded-2xl border border-[#1C1B19]/20 bg-[#F7F5F0] p-2.5"
+                  >
+                    <input
+                      type="text"
+                      value={editBillName}
+                      onChange={(e) => setEditBillName(e.target.value)}
+                      autoFocus
+                      className="w-full rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        value={editBillAmount}
+                        onChange={(e) => setEditBillAmount(e.target.value)}
+                        className="w-24 rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        max={31}
+                        value={editBillDay}
+                        onChange={(e) => setEditBillDay(e.target.value)}
+                        className="w-14 rounded-xl bg-white px-2 py-1 text-center text-xs text-[#1C1B19] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="ml-auto rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                      >
+                        Kaydet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditBillId(null)}
+                        className="p-1 text-[#7A7770]"
+                        aria-label="İptal"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </form>
+                </li>
+              ) : (
+                <li
+                  key={bill.id}
+                  className="group flex items-center justify-between gap-2 rounded-2xl border border-black/[0.05] px-3.5 py-3 transition hover:bg-[#FAF9F6]"
                 >
-                  <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleBill(bill.id)}
+                    className="flex flex-1 items-center gap-3 text-left"
+                  >
                     <span
                       className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border transition ${
                         bill.paid
@@ -298,13 +422,36 @@ export function FinanceView() {
                       </div>
                       <div className="text-[11px] text-[#7A7770]">Ayın {bill.dueDay}. günü</div>
                     </div>
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-[#1C1B19]">
+                      {formatTL(bill.amount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditBillId(bill.id)
+                        setEditBillName(bill.name)
+                        setEditBillAmount(String(bill.amount))
+                        setEditBillDay(String(bill.dueDay))
+                      }}
+                      className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"
+                      aria-label="Düzenle"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteBill(bill.id)}
+                      className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
+                      aria-label="Sil"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
-                  <span className="text-sm font-semibold text-[#1C1B19]">
-                    {formatTL(bill.amount)}
-                  </span>
-                </button>
-              </li>
-            ))}
+                </li>
+              ),
+            )}
           </ul>
         </div>
 
@@ -316,30 +463,100 @@ export function FinanceView() {
           </div>
 
           <ul className="space-y-2">
-            {state.expenses.map((ex) => (
-              <li
-                key={ex.id}
-                className="group flex items-center justify-between rounded-2xl bg-[#F7F5F0] px-3.5 py-2.5"
-              >
-                <div>
-                  <div className="text-xs font-semibold text-[#1C1B19]">{ex.title}</div>
-                  <div className="text-[11px] text-[#7A7770]">
-                    {ex.category} · {ex.date}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-[#1C1B19]">{formatTL(ex.amount)}</span>
-                  <button
-                    type="button"
-                    onClick={() => deleteExpense(ex.id)}
-                    className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
-                    aria-label="Sil"
+            {state.expenses.map((ex) =>
+              editExpenseId === ex.id ? (
+                <li key={ex.id}>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const amt = Number(editExpAmount)
+                      if (!editExpTitle.trim() || !amt || amt <= 0) return
+                      updateExpense(ex.id, { title: editExpTitle, amount: amt, category: editExpCat })
+                      setEditExpenseId(null)
+                    }}
+                    className="space-y-2 rounded-2xl border border-[#1C1B19]/20 bg-[#F7F5F0] p-2.5"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </li>
-            ))}
+                    <input
+                      type="text"
+                      value={editExpTitle}
+                      onChange={(e) => setEditExpTitle(e.target.value)}
+                      autoFocus
+                      className="w-full rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        value={editExpAmount}
+                        onChange={(e) => setEditExpAmount(e.target.value)}
+                        className="w-20 rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                      />
+                      <select
+                        value={editExpCat}
+                        onChange={(e) => setEditExpCat(e.target.value as ExpenseCategory)}
+                        className="flex-1 rounded-xl bg-white px-2 py-1 text-[11px] text-[#1C1B19] focus:outline-none"
+                      >
+                        {CATEGORIES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                      >
+                        Kaydet
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditExpenseId(null)}
+                        className="p-1 text-[#7A7770]"
+                        aria-label="İptal"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </form>
+                </li>
+              ) : (
+                <li
+                  key={ex.id}
+                  className="group flex items-center justify-between rounded-2xl bg-[#F7F5F0] px-3.5 py-2.5"
+                >
+                  <div>
+                    <div className="text-xs font-semibold text-[#1C1B19]">{ex.title}</div>
+                    <div className="text-[11px] text-[#7A7770]">
+                      {ex.category} · {ex.date}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-[#1C1B19]">{formatTL(ex.amount)}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditExpenseId(ex.id)
+                        setEditExpTitle(ex.title)
+                        setEditExpAmount(String(ex.amount))
+                        setEditExpCat(ex.category)
+                      }}
+                      className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"
+                      aria-label="Düzenle"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteExpense(ex.id)}
+                      className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
+                      aria-label="Sil"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </li>
+              ),
+            )}
           </ul>
         </div>
       </section>

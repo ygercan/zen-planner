@@ -1,13 +1,20 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { seedData, WEEK_DAYS } from '../data/seedData'
+import { DEFAULT_MODULES, seedData, WEEK_DAYS } from '../data/seedData'
 import {
+  BillItem,
   CalendarEvent,
   DayLog,
   ExpenseCategory,
+  ExpenseItem,
+  GroceryItem,
   MealDay,
+  ModuleConfig,
   MoodLevel,
   PlannerState,
   RoutineStep,
+  ScheduleBlock,
+  TabId,
+  Task,
   TaskCategory,
   TaskPriority,
   ThemeMode,
@@ -34,37 +41,56 @@ interface PlannerContextValue {
   setSelectedDayIndex: (idx: number) => void
   toggleTask: (id: string) => void
   addTask: (title: string, category: TaskCategory, priority?: TaskPriority, dueDate?: string) => void
+  updateTask: (id: string, patch: Partial<Pick<Task, 'title' | 'priority' | 'dueDate'>>) => void
   deleteTask: (id: string) => void
   moveCarryoverToToday: (id: string) => void
   toggleSchedule: (id: string) => void
   addSchedule: (time: string, title: string, duration: string) => void
+  updateSchedule: (id: string, patch: Partial<Pick<ScheduleBlock, 'time' | 'title' | 'duration'>>) => void
   deleteSchedule: (id: string) => void
   toggleTrackerCheck: (id: string) => void
+  addTrackerCheck: (label: string) => void
+  updateTrackerCheck: (id: string, label: string) => void
+  deleteTrackerCheck: (id: string) => void
   changeWater: (delta: number) => void
   setMood: (mood: MoodLevel) => void
   addEvent: (event: Omit<CalendarEvent, 'id'>) => void
+  updateEvent: (id: string, patch: Partial<Omit<CalendarEvent, 'id'>>) => void
   deleteEvent: (id: string) => void
   toggleGrocery: (id: string) => void
   addGrocery: (listId: 'essentials' | 'weekly', name: string, category: 'Market' | 'Ev') => void
+  updateGrocery: (id: string, patch: Partial<Pick<GroceryItem, 'name' | 'category'>>) => void
   deleteGrocery: (id: string) => void
   updateMeal: (dayIndex: number, field: keyof Omit<MealDay, 'day'>, value: string) => void
   toggleRoutineStep: (id: string) => void
-  addRoutineStep: (period: RoutineStep['period'], name: string, tag: RoutineStep['tag']) => void
+  addRoutineStep: (period: RoutineStep['period'], name: string, tag: RoutineStep['tag'], productNote?: string) => void
+  updateRoutineStep: (id: string, patch: Partial<Pick<RoutineStep, 'name' | 'tag' | 'productNote'>>) => void
   deleteRoutineStep: (id: string) => void
   toggleWorkout: (id: string) => void
   addWorkout: (entry: Omit<WorkoutEntry, 'id'>) => void
+  updateWorkout: (id: string, patch: Partial<Omit<WorkoutEntry, 'id'>>) => void
   deleteWorkout: (id: string) => void
   toggleHabitDay: (habitId: string, dayIdx: number) => void
   addHabit: (name: string) => void
+  updateHabit: (habitId: string, name: string) => void
   deleteHabit: (habitId: string) => void
   createNote: () => string
   updateNote: (id: string, patch: { title?: string; content?: string }) => void
   deleteNote: (id: string) => void
   addExpense: (title: string, amount: number, category: ExpenseCategory) => void
+  updateExpense: (id: string, patch: Partial<Pick<ExpenseItem, 'title' | 'amount' | 'category'>>) => void
   deleteExpense: (id: string) => void
   toggleBill: (id: string) => void
+  addBill: (name: string, amount: number, dueDay: number) => void
+  updateBill: (id: string, patch: Partial<Omit<BillItem, 'id'>>) => void
+  deleteBill: (id: string) => void
   setFinanceTargets: (monthlyBudget: number, monthlyIncome: number) => void
+  modules: ModuleConfig[]
+  toggleModuleEnabled: (id: TabId) => void
+  moveModule: (id: TabId, direction: 'up' | 'down') => void
+  setGoals: (waterGoal: number, weeklyWorkoutGoal: number) => void
   exportJson: () => void
+  importJson: (rawJson: string) => boolean
   resetDemo: () => void
 }
 
@@ -102,10 +128,34 @@ function loadInitialState(): PlannerState {
       merged.tasks = [...merged.tasks, ...missingWeekTasks]
     }
 
+    // Ensure modules list is normalized & includes all known modules
+    merged.modules = normalizeModules(merged.modules)
+
     return merged
   } catch {
     return seedData
   }
+}
+
+function normalizeModules(list?: ModuleConfig[]): ModuleConfig[] {
+  if (!Array.isArray(list) || list.length === 0) return DEFAULT_MODULES
+  const byId = new Map(DEFAULT_MODULES.map((m) => [m.id, m]))
+  const seen = new Set<TabId>()
+  const result: ModuleConfig[] = []
+  for (const item of list) {
+    const def = byId.get(item.id)
+    if (def && !seen.has(item.id)) {
+      seen.add(item.id)
+      result.push({ id: def.id, label: def.label, enabled: Boolean(item.enabled) })
+    }
+  }
+  for (const def of DEFAULT_MODULES) {
+    if (!seen.has(def.id)) result.push(def)
+  }
+  if (!result.some((m) => m.enabled)) {
+    result[0] = { ...result[0], enabled: true }
+  }
+  return result
 }
 
 function emptyDayLog(): DayLog {
@@ -253,6 +303,16 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       }))
     },
 
+    updateTask: (id, patch) =>
+      setState((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === id
+            ? { ...t, ...patch, title: patch.title !== undefined ? patch.title.trim() || t.title : t.title }
+            : t,
+        ),
+      })),
+
     deleteTask: (id) =>
       setState((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => t.id !== id) })),
 
@@ -283,6 +343,18 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       }))
     },
 
+    updateSchedule: (id, patch) =>
+      setState((prev) => ({
+        ...prev,
+        schedule: prev.schedule
+          .map((s) =>
+            s.id === id
+              ? { ...s, ...patch, title: patch.title !== undefined ? patch.title.trim() || s.title : s.title }
+              : s,
+          )
+          .sort((a, b) => a.time.localeCompare(b.time)),
+      })),
+
     deleteSchedule: (id) =>
       setState((prev) => ({ ...prev, schedule: prev.schedule.filter((s) => s.id !== id) })),
 
@@ -292,6 +364,30 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         doneTrackerIds: log.doneTrackerIds.includes(id)
           ? log.doneTrackerIds.filter((x) => x !== id)
           : [...log.doneTrackerIds, id],
+      })),
+
+    addTrackerCheck: (label) => {
+      const clean = label.trim()
+      if (!clean) return
+      setState((prev) => ({
+        ...prev,
+        trackerChecks: [...prev.trackerChecks, { id: uid('tr'), label: clean, done: false }],
+      }))
+    },
+
+    updateTrackerCheck: (id, label) => {
+      const clean = label.trim()
+      if (!clean) return
+      setState((prev) => ({
+        ...prev,
+        trackerChecks: prev.trackerChecks.map((t) => (t.id === id ? { ...t, label: clean } : t)),
+      }))
+    },
+
+    deleteTrackerCheck: (id) =>
+      setState((prev) => ({
+        ...prev,
+        trackerChecks: prev.trackerChecks.filter((t) => t.id !== id),
       })),
 
     changeWater: (delta) =>
@@ -308,6 +404,18 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         events: [...prev.events, { ...event, id: uid('e') }].sort((a, b) =>
           a.date.localeCompare(b.date),
         ),
+      })),
+
+    updateEvent: (id, patch) =>
+      setState((prev) => ({
+        ...prev,
+        events: prev.events
+          .map((e) =>
+            e.id === id
+              ? { ...e, ...patch, title: patch.title !== undefined ? patch.title.trim() || e.title : e.title }
+              : e,
+          )
+          .sort((a, b) => a.date.localeCompare(b.date)),
       })),
 
     deleteEvent: (id) =>
@@ -327,6 +435,16 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         groceries: [{ id: uid('g'), listId, name: clean, category, done: false }, ...prev.groceries],
       }))
     },
+
+    updateGrocery: (id, patch) =>
+      setState((prev) => ({
+        ...prev,
+        groceries: prev.groceries.map((g) =>
+          g.id === id
+            ? { ...g, ...patch, name: patch.name !== undefined ? patch.name.trim() || g.name : g.name }
+            : g,
+        ),
+      })),
 
     deleteGrocery: (id) =>
       setState((prev) => ({ ...prev, groceries: prev.groceries.filter((g) => g.id !== id) })),
@@ -358,14 +476,27 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         }
       }),
 
-    addRoutineStep: (period, name, tag) => {
+    addRoutineStep: (period, name, tag, productNote) => {
       const clean = name.trim()
       if (!clean) return
       setState((prev) => ({
         ...prev,
-        routineSteps: [...prev.routineSteps, { id: uid('r'), period, name: clean, tag, done: false }],
+        routineSteps: [
+          ...prev.routineSteps,
+          { id: uid('r'), period, name: clean, tag, done: false, productNote: productNote?.trim() || undefined },
+        ],
       }))
     },
+
+    updateRoutineStep: (id, patch) =>
+      setState((prev) => ({
+        ...prev,
+        routineSteps: prev.routineSteps.map((r) =>
+          r.id === id
+            ? { ...r, ...patch, name: patch.name !== undefined ? patch.name.trim() || r.name : r.name }
+            : r,
+        ),
+      })),
 
     deleteRoutineStep: (id) =>
       setState((prev) => ({ ...prev, routineSteps: prev.routineSteps.filter((r) => r.id !== id) })),
@@ -380,6 +511,20 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         workouts: [{ ...entry, id: uid('w') }, ...prev.workouts],
+      })),
+
+    updateWorkout: (id, patch) =>
+      setState((prev) => ({
+        ...prev,
+        workouts: prev.workouts.map((w) =>
+          w.id === id
+            ? {
+                ...w,
+                ...patch,
+                activity: patch.activity !== undefined ? patch.activity.trim() || w.activity : w.activity,
+              }
+            : w,
+        ),
       })),
 
     deleteWorkout: (id) =>
@@ -401,6 +546,15 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         habits: [...prev.habits, { id: uid('h'), name: clean, days: Array(7).fill(false) }],
+      }))
+    },
+
+    updateHabit: (habitId, name) => {
+      const clean = name.trim()
+      if (!clean) return
+      setState((prev) => ({
+        ...prev,
+        habits: prev.habits.map((h) => (h.id === habitId ? { ...h, name: clean } : h)),
       }))
     },
 
@@ -440,6 +594,21 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       }))
     },
 
+    updateExpense: (id, patch) =>
+      setState((prev) => ({
+        ...prev,
+        expenses: prev.expenses.map((e) =>
+          e.id === id
+            ? {
+                ...e,
+                ...patch,
+                title: patch.title !== undefined ? patch.title.trim() || e.title : e.title,
+                amount: patch.amount !== undefined && patch.amount > 0 ? patch.amount : e.amount,
+              }
+            : e,
+        ),
+      })),
+
     deleteExpense: (id) =>
       setState((prev) => ({ ...prev, expenses: prev.expenses.filter((e) => e.id !== id) })),
 
@@ -449,11 +618,78 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         bills: prev.bills.map((b) => (b.id === id ? { ...b, paid: !b.paid } : b)),
       })),
 
+    addBill: (name, amount, dueDay) => {
+      const clean = name.trim()
+      if (!clean || amount <= 0) return
+      setState((prev) => ({
+        ...prev,
+        bills: [
+          ...prev.bills,
+          { id: uid('b'), name: clean, amount, dueDay: Math.max(1, Math.min(31, dueDay)), paid: false },
+        ],
+      }))
+    },
+
+    updateBill: (id, patch) =>
+      setState((prev) => ({
+        ...prev,
+        bills: prev.bills.map((b) =>
+          b.id === id
+            ? {
+                ...b,
+                ...patch,
+                name: patch.name !== undefined ? patch.name.trim() || b.name : b.name,
+                amount: patch.amount !== undefined && patch.amount > 0 ? patch.amount : b.amount,
+                dueDay:
+                  patch.dueDay !== undefined ? Math.max(1, Math.min(31, patch.dueDay)) : b.dueDay,
+              }
+            : b,
+        ),
+      })),
+
+    deleteBill: (id) =>
+      setState((prev) => ({ ...prev, bills: prev.bills.filter((b) => b.id !== id) })),
+
     setFinanceTargets: (monthlyBudget, monthlyIncome) =>
       setState((prev) => ({
         ...prev,
         monthlyBudget: Math.max(0, Math.round(monthlyBudget)),
         monthlyIncome: Math.max(0, Math.round(monthlyIncome)),
+      })),
+
+    modules: normalizeModules(state.modules),
+
+    toggleModuleEnabled: (id) =>
+      setState((prev) => {
+        const list = normalizeModules(prev.modules)
+        const target = list.find((m) => m.id === id)
+        if (!target) return prev
+        const enabledCount = list.filter((m) => m.enabled).length
+        if (target.enabled && enabledCount <= 1) return prev
+        return {
+          ...prev,
+          modules: list.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m)),
+        }
+      }),
+
+    moveModule: (id, direction) =>
+      setState((prev) => {
+        const list = [...normalizeModules(prev.modules)]
+        const idx = list.findIndex((m) => m.id === id)
+        if (idx === -1) return prev
+        const swapIdx = direction === 'up' ? idx - 1 : idx + 1
+        if (swapIdx < 0 || swapIdx >= list.length) return prev
+        const temp = list[idx]
+        list[idx] = list[swapIdx]
+        list[swapIdx] = temp
+        return { ...prev, modules: list }
+      }),
+
+    setGoals: (waterGoal, weeklyWorkoutGoal) =>
+      setState((prev) => ({
+        ...prev,
+        waterGoal: Math.max(1, Math.min(16, Math.round(waterGoal))),
+        weeklyWorkoutGoal: Math.max(1, Math.min(14, Math.round(weeklyWorkoutGoal))),
       })),
 
     exportJson: () => {
@@ -464,6 +700,21 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       a.download = `zen-planner-yedek-${new Date().toISOString().slice(0, 10)}.json`
       a.click()
       URL.revokeObjectURL(url)
+    },
+
+    importJson: (rawJson) => {
+      try {
+        const parsed = JSON.parse(rawJson) as Partial<PlannerState>
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.tasks)) return false
+        setState({
+          ...seedData,
+          ...parsed,
+          modules: normalizeModules(parsed.modules),
+        })
+        return true
+      } catch {
+        return false
+      }
     },
 
     resetDemo: () => {
