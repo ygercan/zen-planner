@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { seedData } from '../data/seedData'
+import { seedData, WEEK_DAYS } from '../data/seedData'
 import {
   CalendarEvent,
+  DayLog,
   ExpenseCategory,
   MealDay,
   MoodLevel,
@@ -26,6 +27,8 @@ interface PlannerMetrics {
 interface PlannerContextValue {
   state: PlannerState
   metrics: PlannerMetrics
+  dayMetrics: PlannerMetrics[]
+  currentDayLog: DayLog
   resolvedTheme: 'light' | 'dark'
   setThemeMode: (mode: ThemeMode) => void
   setSelectedDayIndex: (idx: number) => void
@@ -76,15 +79,98 @@ function loadInitialState(): PlannerState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return seedData
     const parsed = JSON.parse(raw) as Partial<PlannerState>
-    return { ...seedData, ...parsed }
+    const merged: PlannerState = { ...seedData, ...parsed }
+
+    // Migrate pre-v0.3.1 localStorage states cleanly without losing user's Monday edits
+    if (!parsed.dayLogs) {
+      const baseMonday: DayLog = {
+        waterGlasses: parsed.waterGlasses ?? seedData.waterGlasses,
+        mood: parsed.mood ?? seedData.mood,
+        doneScheduleIds: (parsed.schedule ?? seedData.schedule).filter((s) => s.done).map((s) => s.id),
+        doneRoutineIds: (parsed.routineSteps ?? seedData.routineSteps).filter((r) => r.done).map((r) => r.id),
+        doneTrackerIds: (parsed.trackerChecks ?? seedData.trackerChecks).filter((t) => t.done).map((t) => t.id),
+      }
+      merged.dayLogs = { ...(seedData.dayLogs ?? {}), '2026-12-07': baseMonday }
+    }
+
+    // Ensure Tue-Sun seed tasks exist if migrating from v0.3.0
+    const existingIds = new Set(merged.tasks.map((t) => t.id))
+    const missingWeekTasks = seedData.tasks.filter(
+      (t) => t.dueDate !== '2026-12-07' && !t.carryover && !existingIds.has(t.id),
+    )
+    if (missingWeekTasks.length > 0) {
+      merged.tasks = [...merged.tasks, ...missingWeekTasks]
+    }
+
+    return merged
   } catch {
     return seedData
   }
 }
 
+function emptyDayLog(): DayLog {
+  return {
+    waterGlasses: 0,
+    mood: 'mid',
+    doneScheduleIds: [],
+    doneRoutineIds: [],
+    doneTrackerIds: [],
+  }
+}
+
+function getDayLog(state: PlannerState, iso: string): DayLog {
+  return state.dayLogs?.[iso] ?? seedData.dayLogs?.[iso] ?? emptyDayLog()
+}
+
 function calcPct(done: number, total: number): number {
   if (total <= 0) return 0
   return Math.round((done / total) * 100)
+}
+
+function computeDayMetrics(state: PlannerState, dayIdx: number): PlannerMetrics {
+  const iso = WEEK_DAYS[dayIdx]?.iso ?? WEEK_DAYS[0].iso
+  const log = getDayLog(state, iso)
+
+  const dayTasks = state.tasks.filter((t) => !t.carryover && t.dueDate === iso)
+  const workTasks = dayTasks.filter((t) => t.category === 'work')
+  const privateTasks = dayTasks.filter((t) => t.category === 'private')
+
+  const workPct = calcPct(workTasks.filter((t) => t.done).length, workTasks.length)
+  const privatePct = calcPct(privateTasks.filter((t) => t.done).length, privateTasks.length)
+  const selfCarePct = calcPct(
+    state.routineSteps.filter((r) => log.doneRoutineIds.includes(r.id)).length,
+    state.routineSteps.length,
+  )
+  const doneWorkouts = state.workouts.filter((w) => w.done).length
+  const fitnessPct = Math.min(100, calcPct(doneWorkouts, state.weeklyWorkoutGoal))
+
+  const schedulePct = calcPct(
+    state.schedule.filter((s) => log.doneScheduleIds.includes(s.id)).length,
+    state.schedule.length,
+  )
+  const waterPct = Math.min(100, calcPct(log.waterGlasses, state.waterGoal))
+  const trackerPct = calcPct(
+    state.trackerChecks.filter((t) => log.doneTrackerIds.includes(t.id)).length,
+    state.trackerChecks.length,
+  )
+  const habitsPct = calcPct(
+    state.habits.filter((h) => Boolean(h.days[dayIdx])).length,
+    state.habits.length,
+  )
+
+  const parts: { pct: number; w: number }[] = [
+    { pct: selfCarePct, w: 0.2 },
+    { pct: schedulePct, w: 0.2 },
+    { pct: habitsPct, w: 0.15 },
+    { pct: (waterPct + trackerPct) / 2, w: 0.15 },
+  ]
+  if (workTasks.length > 0) parts.push({ pct: workPct, w: 0.25 })
+  if (privateTasks.length > 0) parts.push({ pct: privatePct, w: 0.2 })
+
+  const totalW = parts.reduce((acc, p) => acc + p.w, 0)
+  const dailyPct = totalW > 0 ? Math.round(parts.reduce((acc, p) => acc + p.pct * p.w, 0) / totalW) : 0
+
+  return { workPct, privatePct, selfCarePct, fitnessPct, dailyPct }
 }
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
@@ -119,42 +205,32 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state])
 
-  const metrics = useMemo<PlannerMetrics>(() => {
-    const activeTasks = state.tasks.filter((t) => !t.carryover)
-    const workTasks = activeTasks.filter((t) => t.category === 'work')
-    const privateTasks = activeTasks.filter((t) => t.category === 'private')
+  const dayMetrics = useMemo<PlannerMetrics[]>(
+    () => WEEK_DAYS.map((_, idx) => computeDayMetrics(state, idx)),
+    [state],
+  )
 
-    const workPct = calcPct(workTasks.filter((t) => t.done).length, workTasks.length)
-    const privatePct = calcPct(privateTasks.filter((t) => t.done).length, privateTasks.length)
-    const selfCarePct = calcPct(
-      state.routineSteps.filter((r) => r.done).length,
-      state.routineSteps.length,
-    )
-    const doneWorkouts = state.workouts.filter((w) => w.done).length
-    const fitnessPct = Math.min(100, calcPct(doneWorkouts, state.weeklyWorkoutGoal))
+  const selectedIso = WEEK_DAYS[state.selectedDayIndex]?.iso ?? WEEK_DAYS[0].iso
+  const currentDayLog = useMemo(() => getDayLog(state, selectedIso), [state, selectedIso])
+  const metrics = dayMetrics[state.selectedDayIndex] ?? dayMetrics[0]
 
-    const schedulePct = calcPct(state.schedule.filter((s) => s.done).length, state.schedule.length)
-    const waterPct = Math.min(100, calcPct(state.waterGlasses, state.waterGoal))
-    const trackerPct = calcPct(
-      state.trackerChecks.filter((t) => t.done).length,
-      state.trackerChecks.length,
-    )
-
-    const dailyPct = Math.round(
-      workPct * 0.25 +
-        privatePct * 0.2 +
-        selfCarePct * 0.15 +
-        fitnessPct * 0.15 +
-        schedulePct * 0.15 +
-        ((waterPct + trackerPct) / 2) * 0.1,
-    )
-
-    return { workPct, privatePct, selfCarePct, fitnessPct, dailyPct }
-  }, [state])
+  const updateCurrentDayLog = (updater: (log: DayLog) => DayLog) => {
+    setState((prev) => {
+      const iso = WEEK_DAYS[prev.selectedDayIndex]?.iso ?? WEEK_DAYS[0].iso
+      const curr = getDayLog(prev, iso)
+      const next = updater(curr)
+      return {
+        ...prev,
+        dayLogs: { ...(prev.dayLogs ?? {}), [iso]: next },
+      }
+    })
+  }
 
   const value: PlannerContextValue = {
     state,
     metrics,
+    dayMetrics,
+    currentDayLog,
     resolvedTheme,
     setThemeMode: (themeMode) => setState((prev) => ({ ...prev, themeMode })),
     setSelectedDayIndex: (idx) => setState((prev) => ({ ...prev, selectedDayIndex: idx })),
@@ -189,9 +265,11 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       })),
 
     toggleSchedule: (id) =>
-      setState((prev) => ({
-        ...prev,
-        schedule: prev.schedule.map((s) => (s.id === id ? { ...s, done: !s.done } : s)),
+      updateCurrentDayLog((log) => ({
+        ...log,
+        doneScheduleIds: log.doneScheduleIds.includes(id)
+          ? log.doneScheduleIds.filter((x) => x !== id)
+          : [...log.doneScheduleIds, id],
       })),
 
     addSchedule: (time, title, duration) => {
@@ -209,18 +287,20 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({ ...prev, schedule: prev.schedule.filter((s) => s.id !== id) })),
 
     toggleTrackerCheck: (id) =>
-      setState((prev) => ({
-        ...prev,
-        trackerChecks: prev.trackerChecks.map((c) => (c.id === id ? { ...c, done: !c.done } : c)),
+      updateCurrentDayLog((log) => ({
+        ...log,
+        doneTrackerIds: log.doneTrackerIds.includes(id)
+          ? log.doneTrackerIds.filter((x) => x !== id)
+          : [...log.doneTrackerIds, id],
       })),
 
     changeWater: (delta) =>
-      setState((prev) => ({
-        ...prev,
-        waterGlasses: Math.max(0, Math.min(16, prev.waterGlasses + delta)),
+      updateCurrentDayLog((log) => ({
+        ...log,
+        waterGlasses: Math.max(0, Math.min(16, log.waterGlasses + delta)),
       })),
 
-    setMood: (mood) => setState((prev) => ({ ...prev, mood })),
+    setMood: (mood) => updateCurrentDayLog((log) => ({ ...log, mood })),
 
     addEvent: (event) =>
       setState((prev) => ({
@@ -258,10 +338,25 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       })),
 
     toggleRoutineStep: (id) =>
-      setState((prev) => ({
-        ...prev,
-        routineSteps: prev.routineSteps.map((r) => (r.id === id ? { ...r, done: !r.done } : r)),
-      })),
+      setState((prev) => {
+        const iso = WEEK_DAYS[prev.selectedDayIndex]?.iso ?? WEEK_DAYS[0].iso
+        const curr = getDayLog(prev, iso)
+        const exists = curr.doneRoutineIds.includes(id)
+        const nextIds = exists
+          ? curr.doneRoutineIds.filter((x) => x !== id)
+          : [...curr.doneRoutineIds, id]
+        return {
+          ...prev,
+          routineSteps:
+            prev.selectedDayIndex === 0
+              ? prev.routineSteps.map((r) => (r.id === id ? { ...r, done: !exists } : r))
+              : prev.routineSteps,
+          dayLogs: {
+            ...(prev.dayLogs ?? {}),
+            [iso]: { ...curr, doneRoutineIds: nextIds },
+          },
+        }
+      }),
 
     addRoutineStep: (period, name, tag) => {
       const clean = name.trim()

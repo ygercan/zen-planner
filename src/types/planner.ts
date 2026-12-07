@@ -117,6 +117,14 @@ export interface BillItem {
 export type MoodLevel = 'low' | 'mid' | 'high'
 export type ThemeMode = 'system' | 'light' | 'dark'
 
+export interface DayLog {
+  waterGlasses: number
+  mood: MoodLevel
+  doneScheduleIds: string[]
+  doneRoutineIds: string[]
+  doneTrackerIds: string[]
+}
+
 export interface PlannerState {
   tasks: Task[]
   schedule: ScheduleBlock[]
@@ -138,4 +146,5 @@ export interface PlannerState {
   monthlyIncome: number
   selectedDayIndex: number // 0..6 (Pzt..Paz)
   themeMode: ThemeMode
+  dayLogs?: Record<string, DayLog>
 }

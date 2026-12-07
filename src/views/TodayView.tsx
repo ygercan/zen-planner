@@ -10,6 +10,8 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const {
     state,
     metrics,
+    dayMetrics,
+    currentDayLog,
     setSelectedDayIndex,
     toggleTask,
     addTask,
@@ -28,8 +30,12 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const [schedTitle, setSchedTitle] = useState('')
 
   const selectedDay = WEEK_DAYS[state.selectedDayIndex] ?? WEEK_DAYS[0]
-  const workTasks = state.tasks.filter((t) => !t.carryover && t.category === 'work')
-  const privateTasks = state.tasks.filter((t) => !t.carryover && t.category === 'private')
+  const workTasks = state.tasks.filter(
+    (t) => !t.carryover && t.category === 'work' && t.dueDate === selectedDay.iso,
+  )
+  const privateTasks = state.tasks.filter(
+    (t) => !t.carryover && t.category === 'private' && t.dueDate === selectedDay.iso,
+  )
   const selfCarePreview = state.routineSteps.slice(0, 4)
 
   const handleAddWork = (e: FormEvent) => {
@@ -59,11 +65,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     { id: 'high', label: 'Yüksek' },
   ]
 
-  const dayRingValues = WEEK_DAYS.map((_, idx) => {
-    if (idx === state.selectedDayIndex) return metrics.dailyPct
-    const hDone = state.habits.filter((h) => h.days[idx]).length
-    return Math.round((hDone / Math.max(1, state.habits.length)) * 100)
-  })
+  const dayRingValues = dayMetrics.map((m) => m.dailyPct)
 
   return (
     <div className="space-y-5">
@@ -350,37 +352,40 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             </div>
 
             <ul className="space-y-2.5">
-              {selfCarePreview.map((step) => (
-                <li key={step.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggleRoutineStep(step.id)}
-                    className="flex w-full items-center justify-between gap-2 text-left"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <span
-                        className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-md border transition ${
-                          step.done
-                            ? 'border-[#9A8AC4] bg-[#9A8AC4] text-white'
-                            : 'border-black/20 bg-white'
-                        }`}
-                      >
-                        {step.done && <Check className="h-3 w-3 stroke-[2.5]" />}
+              {selfCarePreview.map((step) => {
+                const isDone = currentDayLog.doneRoutineIds.includes(step.id)
+                return (
+                  <li key={step.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggleRoutineStep(step.id)}
+                      className="flex w-full items-center justify-between gap-2 text-left"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-md border transition ${
+                            isDone
+                              ? 'border-[#9A8AC4] bg-[#9A8AC4] text-white'
+                              : 'border-black/20 bg-white'
+                          }`}
+                        >
+                          {isDone && <Check className="h-3 w-3 stroke-[2.5]" />}
+                        </span>
+                        <span
+                          className={`text-[13px] ${
+                            isDone ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
+                          }`}
+                        >
+                          {step.name}
+                        </span>
                       </span>
-                      <span
-                        className={`text-[13px] ${
-                          step.done ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
-                        }`}
-                      >
-                        {step.name}
+                      <span className="rounded-full bg-[#F4F2ED] px-2 py-0.5 text-[10px] font-medium text-[#7A7770]">
+                        {step.tag}
                       </span>
-                    </span>
-                    <span className="rounded-full bg-[#F4F2ED] px-2 py-0.5 text-[10px] font-medium text-[#7A7770]">
-                      {step.tag}
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </div>
 
@@ -401,40 +406,43 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-[#1C1B19]">Günlük Program</h2>
             <span className="text-xs text-[#7A7770]">
-              {state.schedule.filter((s) => s.done).length}/{state.schedule.length}
+              {state.schedule.filter((s) => currentDayLog.doneScheduleIds.includes(s.id)).length}/{state.schedule.length}
             </span>
           </div>
 
           <ul className="space-y-2.5">
-            {state.schedule.map((block) => (
-              <li key={block.id}>
-                <button
-                  type="button"
-                  onClick={() => toggleSchedule(block.id)}
-                  className="flex w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-left transition hover:bg-[#F7F5F0]"
-                >
-                  <span
-                    className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition ${
-                      block.done
-                        ? 'border-[#5B8A68] bg-[#5B8A68] text-white'
-                        : 'border-black/20 bg-white'
-                    }`}
+            {state.schedule.map((block) => {
+              const isDone = currentDayLog.doneScheduleIds.includes(block.id)
+              return (
+                <li key={block.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSchedule(block.id)}
+                    className="flex w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-left transition hover:bg-[#F7F5F0]"
                   >
-                    {block.done && <Check className="h-3 w-3 stroke-[2.5]" />}
-                  </span>
-                  <span className="w-11 flex-shrink-0 text-xs font-semibold tabular-nums text-[#7A7770]">
-                    {block.time}
-                  </span>
-                  <span
-                    className={`flex-1 text-[13px] ${
-                      block.done ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
-                    }`}
-                  >
-                    {block.title}
-                  </span>
-                </button>
-              </li>
-            ))}
+                    <span
+                      className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition ${
+                        isDone
+                          ? 'border-[#5B8A68] bg-[#5B8A68] text-white'
+                          : 'border-black/20 bg-white'
+                      }`}
+                    >
+                      {isDone && <Check className="h-3 w-3 stroke-[2.5]" />}
+                    </span>
+                    <span className="w-11 flex-shrink-0 text-xs font-semibold tabular-nums text-[#7A7770]">
+                      {block.time}
+                    </span>
+                    <span
+                      className={`flex-1 text-[13px] ${
+                        isDone ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
+                      }`}
+                    >
+                      {block.title}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
           </ul>
 
           <form onSubmit={handleAddSchedule} className="mt-4 flex gap-2 border-t border-black/[0.05] pt-3">
@@ -460,32 +468,35 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             <h2 className="mb-4 font-display text-base font-semibold text-[#1C1B19]">Takipçiler</h2>
 
             <ul className="mb-5 space-y-2.5">
-              {state.trackerChecks.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggleTrackerCheck(item.id)}
-                    className="flex w-full items-center gap-2.5 text-left"
-                  >
-                    <span
-                      className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-md border transition ${
-                        item.done
-                          ? 'border-[#1C1B19] bg-[#1C1B19] text-white'
-                          : 'border-black/20 bg-white'
-                      }`}
+              {state.trackerChecks.map((item) => {
+                const isDone = currentDayLog.doneTrackerIds.includes(item.id)
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggleTrackerCheck(item.id)}
+                      className="flex w-full items-center gap-2.5 text-left"
                     >
-                      {item.done && <Check className="h-3 w-3 stroke-[2.5]" />}
-                    </span>
-                    <span
-                      className={`text-[13px] ${
-                        item.done ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                  </button>
-                </li>
-              ))}
+                      <span
+                        className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-md border transition ${
+                          isDone
+                            ? 'border-[#1C1B19] bg-[#1C1B19] text-white'
+                            : 'border-black/20 bg-white'
+                        }`}
+                      >
+                        {isDone && <Check className="h-3 w-3 stroke-[2.5]" />}
+                      </span>
+                      <span
+                        className={`text-[13px] ${
+                          isDone ? 'text-[#9A968E] line-through' : 'text-[#1C1B19]'
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
 
             {/* Su Takibi */}
@@ -496,7 +507,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   Su Takibi
                 </span>
                 <span className="text-xs font-semibold text-[#7A7770]">
-                  {state.waterGlasses} / {state.waterGoal} bardak
+                  {currentDayLog.waterGlasses} / {state.waterGoal} bardak
                 </span>
               </div>
               <div className="mb-3 grid grid-cols-8 gap-1.5">
@@ -504,7 +515,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                   <div
                     key={i}
                     className={`h-2 rounded-full transition-colors ${
-                      i < state.waterGlasses ? 'bg-[#5E97B8]' : 'bg-[#E1DDD3]'
+                      i < currentDayLog.waterGlasses ? 'bg-[#5E97B8]' : 'bg-[#E1DDD3]'
                     }`}
                   />
                 ))}
@@ -535,7 +546,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             <div className="mb-2 text-xs font-semibold text-[#7A7770]">Günlük Enerji</div>
             <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F4F2ED] p-1">
               {moodOptions.map((opt) => {
-                const active = state.mood === opt.id
+                const active = currentDayLog.mood === opt.id
                 return (
                   <button
                     key={opt.id}
