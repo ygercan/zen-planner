@@ -1,4 +1,5 @@
 import { ChangeEvent, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, Download, RotateCcw, Upload, X } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
 import { ThemeMode } from '../types/planner'
@@ -51,7 +52,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
     e.target.value = ''
   }
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
       onClick={onClose}
@@ -259,6 +260,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           </section>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
