@@ -1,0 +1,139 @@
+export type TabId =
+  | 'today'
+  | 'work'
+  | 'calendar'
+  | 'groceries'
+  | 'selfcare'
+  | 'fitness'
+  | 'habits'
+  | 'notes'
+  | 'finance'
+
+export type TaskCategory = 'work' | 'private'
+export type TaskPriority = 'high' | 'medium' | 'low'
+
+export interface Task {
+  id: string
+  title: string
+  category: TaskCategory
+  priority: TaskPriority
+  done: boolean
+  dueDate: string // ISO YYYY-MM-DD
+  carryover?: boolean
+}
+
+export interface ScheduleBlock {
+  id: string
+  time: string // HH:mm
+  title: string
+  duration: string
+  done: boolean
+  tag?: string
+}
+
+export interface TrackerCheck {
+  id: string
+  label: string
+  done: boolean
+}
+
+export interface CalendarEvent {
+  id: string
+  date: string // ISO YYYY-MM-DD
+  title: string
+  category: 'work' | 'private' | 'fitness' | 'selfcare'
+  highlight?: boolean
+}
+
+export interface GroceryItem {
+  id: string
+  listId: 'essentials' | 'weekly'
+  name: string
+  category: 'Market' | 'Ev'
+  done: boolean
+}
+
+export interface MealDay {
+  day: string
+  breakfast: string
+  lunch: string
+  dinner: string
+}
+
+export interface RoutineStep {
+  id: string
+  period: 'morning' | 'night' | 'other'
+  name: string
+  tag: 'Temizle' | 'Serum' | 'Nemlendir' | 'SPF' | 'Takviye'
+  done: boolean
+  productNote?: string
+}
+
+export interface WorkoutEntry {
+  id: string
+  date: string // ISO YYYY-MM-DD
+  activity: string
+  type: 'Kuvvet' | 'Kardiyo' | 'Mobilite'
+  durationMin: number
+  done: boolean
+}
+
+export interface HabitItem {
+  id: string
+  name: string
+  days: boolean[] // length 7: Pzt..Paz
+}
+
+export interface NotePage {
+  id: string
+  title: string
+  content: string
+  updatedAt: string
+}
+
+export type ExpenseCategory =
+  | 'Market'
+  | 'Yeme-İçme'
+  | 'Ulaşım'
+  | 'Kişisel'
+  | 'Faturalar'
+
+export interface ExpenseItem {
+  id: string
+  date: string
+  title: string
+  category: ExpenseCategory
+  amount: number
+}
+
+export interface BillItem {
+  id: string
+  name: string
+  amount: number
+  dueDay: number
+  paid: boolean
+}
+
+export type MoodLevel = 'low' | 'mid' | 'high'
+
+export interface PlannerState {
+  tasks: Task[]
+  schedule: ScheduleBlock[]
+  trackerChecks: TrackerCheck[]
+  waterGlasses: number
+  waterGoal: number
+  mood: MoodLevel
+  events: CalendarEvent[]
+  groceries: GroceryItem[]
+  mealPlan: MealDay[]
+  routineSteps: RoutineStep[]
+  workouts: WorkoutEntry[]
+  weeklyWorkoutGoal: number
+  habits: HabitItem[]
+  notes: NotePage[]
+  expenses: ExpenseItem[]
+  bills: BillItem[]
+  monthlyBudget: number
+  monthlyIncome: number
+  selectedDayIndex: number // 0..6 (Pzt..Paz)
+}
