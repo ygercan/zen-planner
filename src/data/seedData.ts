@@ -12,6 +12,7 @@ export const WEEK_DAYS = [
 
 export const seedData: PlannerState = {
   selectedDayIndex: 0,
+  themeMode: 'system',
   waterGlasses: 6,
   waterGoal: 8,
   mood: 'high',

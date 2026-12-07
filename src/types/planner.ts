@@ -115,6 +115,7 @@ export interface BillItem {
 }
 
 export type MoodLevel = 'low' | 'mid' | 'high'
+export type ThemeMode = 'system' | 'light' | 'dark'
 
 export interface PlannerState {
   tasks: Task[]
@@ -136,4 +137,5 @@ export interface PlannerState {
   monthlyBudget: number
   monthlyIncome: number
   selectedDayIndex: number // 0..6 (Pzt..Paz)
+  themeMode: ThemeMode
 }

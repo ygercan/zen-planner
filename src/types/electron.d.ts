@@ -9,6 +9,7 @@ export type UpdaterStatusPayload =
 
 export interface ZenAppBridge {
   getVersion: () => Promise<string>
+  setThemeMode?: (mode: 'system' | 'light' | 'dark') => Promise<void>
   checkForUpdates: () => Promise<{ state: string; message?: string }>
   downloadUpdate: () => Promise<void>
   installUpdate: () => Promise<void>

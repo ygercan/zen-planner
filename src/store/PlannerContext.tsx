@@ -9,6 +9,7 @@ import {
   RoutineStep,
   TaskCategory,
   TaskPriority,
+  ThemeMode,
   WorkoutEntry,
 } from '../types/planner'
 
@@ -25,6 +26,8 @@ interface PlannerMetrics {
 interface PlannerContextValue {
   state: PlannerState
   metrics: PlannerMetrics
+  resolvedTheme: 'light' | 'dark'
+  setThemeMode: (mode: ThemeMode) => void
   setSelectedDayIndex: (idx: number) => void
   toggleTask: (id: string) => void
   addTask: (title: string, category: TaskCategory, priority?: TaskPriority, dueDate?: string) => void
@@ -86,6 +89,28 @@ function calcPct(done: number, total: number): number {
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PlannerState>(loadInitialState)
+  const [systemDark, setSystemDark] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  const resolvedTheme: 'light' | 'dark' =
+    state.themeMode === 'system' ? (systemDark ? 'dark' : 'light') : state.themeMode
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme
+    document.documentElement.classList.toggle('dark', resolvedTheme === 'dark')
+    window.zenApp?.setThemeMode?.(state.themeMode).catch(() => {})
+  }, [resolvedTheme, state.themeMode])
 
   useEffect(() => {
     try {
@@ -131,6 +156,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const value: PlannerContextValue = {
     state,
     metrics,
+    resolvedTheme,
+    setThemeMode: (themeMode) => setState((prev) => ({ ...prev, themeMode })),
     setSelectedDayIndex: (idx) => setState((prev) => ({ ...prev, selectedDayIndex: idx })),
 
     toggleTask: (id) =>

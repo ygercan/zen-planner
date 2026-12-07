@@ -163,33 +163,35 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-2.5">
-          {WEEK_DAYS.map((day, idx) => {
-            const active = idx === state.selectedDayIndex
-            const pct = dayRingValues[idx]
-            return (
-              <button
-                key={day.short}
-                type="button"
-                onClick={() => setSelectedDayIndex(idx)}
-                className={`flex flex-col items-center justify-between gap-2 rounded-2xl px-2 py-3 transition-all ${
-                  active
-                    ? 'bg-[#1C1B19] text-white shadow-sm'
-                    : 'bg-white text-[#1C1B19] ring-1 ring-black/[0.06] hover:bg-[#FAF9F6]'
-                }`}
-              >
-                <div className="text-center">
-                  <div className={`text-xs font-semibold ${active ? 'text-white' : 'text-[#1C1B19]'}`}>
-                    {day.short}
+        <div className="no-scrollbar overflow-x-auto pb-1">
+          <div className="grid min-w-[440px] grid-cols-7 gap-2.5">
+            {WEEK_DAYS.map((day, idx) => {
+              const active = idx === state.selectedDayIndex
+              const pct = dayRingValues[idx]
+              return (
+                <button
+                  key={day.short}
+                  type="button"
+                  onClick={() => setSelectedDayIndex(idx)}
+                  className={`flex flex-col items-center justify-between gap-2 rounded-2xl px-2 py-3 transition-all ${
+                    active
+                      ? 'bg-[#1C1B19] text-white shadow-sm'
+                      : 'bg-white text-[#1C1B19] ring-1 ring-black/[0.06] hover:bg-[#FAF9F6]'
+                  }`}
+                >
+                  <div className="text-center">
+                    <div className={`text-xs font-semibold ${active ? 'text-white' : 'text-[#1C1B19]'}`}>
+                      {day.short}
+                    </div>
+                    <div className={`text-[11px] ${active ? 'text-white/65' : 'text-[#7A7770]'}`}>
+                      {day.dateLabel}
+                    </div>
                   </div>
-                  <div className={`text-[11px] ${active ? 'text-white/65' : 'text-[#7A7770]'}`}>
-                    {day.dateLabel}
-                  </div>
-                </div>
-                <ProgressRing percentage={pct} size={28} strokeWidth={2.8} inverted={active} />
-              </button>
-            )
-          })}
+                  <ProgressRing percentage={pct} size={28} strokeWidth={2.8} inverted={active} />
+                </button>
+              )
+            })}
+          </div>
         </div>
       </section>
 

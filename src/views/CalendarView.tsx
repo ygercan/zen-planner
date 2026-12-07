@@ -134,70 +134,72 @@ export function CalendarView() {
       </div>
 
       {/* Aylık Takvim Izgarası */}
-      <div className="zen-card overflow-hidden p-4 sm:p-5">
-        <div className="mb-2 grid grid-cols-7 gap-2 text-center">
-          {DAYS_SHORT.map((d) => (
-            <div key={d} className="py-1 text-xs font-semibold text-[#7A7770]">
-              {d}
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-7 gap-2">
-          {Array.from({ length: offset }).map((_, i) => (
-            <div key={`empty-${i}`} className="min-h-[88px] rounded-2xl bg-[#FAF9F6]/60" />
-          ))}
-
-          {Array.from({ length: daysInMonth }).map((_, idx) => {
-            const dayNum = idx + 1
-            const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`
-            const dayEvents = state.events.filter((ev) => ev.date === iso)
-            const isSelected = iso === selectedIso
-
-            return (
-              <div
-                key={iso}
-                onClick={() => setSelectedIso(iso)}
-                className={`min-h-[88px] cursor-pointer rounded-2xl border p-2 transition ${
-                  isSelected
-                    ? 'border-[#1C1B19] bg-[#FAF9F6]'
-                    : 'border-black/[0.05] bg-white hover:bg-[#FAF9F6]'
-                }`}
-              >
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span
-                    className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                      isSelected ? 'bg-[#1C1B19] text-white' : 'text-[#1C1B19]'
-                    }`}
-                  >
-                    {dayNum}
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  {dayEvents.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className="group flex items-center justify-between gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-white"
-                      style={{ backgroundColor: catColor[ev.category] }}
-                    >
-                      <span className="truncate">{ev.title}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          deleteEvent(ev.id)
-                        }}
-                        className="opacity-0 transition group-hover:opacity-100"
-                        aria-label="Etkinliği sil"
-                      >
-                        <Trash2 className="h-2.5 w-2.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+      <div className="zen-card overflow-x-auto p-4 sm:p-5">
+        <div className="min-w-[540px]">
+          <div className="mb-2 grid grid-cols-7 gap-2 text-center">
+            {DAYS_SHORT.map((d) => (
+              <div key={d} className="py-1 text-xs font-semibold text-[#7A7770]">
+                {d}
               </div>
-            )
-          })}
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-2">
+            {Array.from({ length: offset }).map((_, i) => (
+              <div key={`empty-${i}`} className="min-h-[88px] rounded-2xl bg-[#FAF9F6]/60" />
+            ))}
+
+            {Array.from({ length: daysInMonth }).map((_, idx) => {
+              const dayNum = idx + 1
+              const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`
+              const dayEvents = state.events.filter((ev) => ev.date === iso)
+              const isSelected = iso === selectedIso
+
+              return (
+                <div
+                  key={iso}
+                  onClick={() => setSelectedIso(iso)}
+                  className={`min-h-[88px] cursor-pointer rounded-2xl border p-2 transition ${
+                    isSelected
+                      ? 'border-[#1C1B19] bg-[#FAF9F6]'
+                      : 'border-black/[0.05] bg-white hover:bg-[#FAF9F6]'
+                  }`}
+                >
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                        isSelected ? 'bg-[#1C1B19] text-white' : 'text-[#1C1B19]'
+                      }`}
+                    >
+                      {dayNum}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {dayEvents.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="group flex items-center justify-between gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-white"
+                        style={{ backgroundColor: catColor[ev.category] }}
+                      >
+                        <span className="truncate">{ev.title}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            deleteEvent(ev.id)
+                          }}
+                          className="opacity-0 transition group-hover:opacity-100"
+                          aria-label="Etkinliği sil"
+                        >
+                          <Trash2 className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
 

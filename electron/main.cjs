@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron')
 const path = require('path')
 const { autoUpdater } = require('electron-updater')
 
@@ -44,12 +44,13 @@ function setupAutoUpdater() {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1320,
-    height: 860,
-    minWidth: 960,
-    minHeight: 640,
-    backgroundColor: '#F4F2ED',
+    width: 1280,
+    height: 840,
+    minWidth: 420,
+    minHeight: 620,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#151412' : '#F4F2ED',
     title: 'Zen Planner',
+    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -66,6 +67,12 @@ app.whenReady().then(() => {
   createWindow()
 
   ipcMain.handle('app:version', () => app.getVersion())
+
+  ipcMain.handle('app:set-theme', (_event, mode) => {
+    if (mode === 'system' || mode === 'light' || mode === 'dark') {
+      nativeTheme.themeSource = mode
+    }
+  })
 
   ipcMain.handle('updater:check', async () => {
     if (!app.isPackaged) {

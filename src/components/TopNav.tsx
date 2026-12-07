@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, RefreshCw, RotateCcw, Sparkles } from 'lucide-react'
+import { Download, Monitor, Moon, RefreshCw, RotateCcw, Sparkles, Sun } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
 import { UpdaterStatusPayload } from '../types/electron'
-import { TabId } from '../types/planner'
+import { TabId, ThemeMode } from '../types/planner'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'today', label: 'Bugün' },
@@ -23,7 +23,7 @@ export function TopNav({
   activeTab: TabId
   onChangeTab: (tab: TabId) => void
 }) {
-  const { metrics, exportJson, resetDemo } = usePlanner()
+  const { state, metrics, setThemeMode, exportJson, resetDemo } = usePlanner()
   const [menuOpen, setMenuOpen] = useState(false)
   const [appVersion, setAppVersion] = useState<string | null>(null)
   const [updateStatus, setUpdateStatus] = useState<UpdaterStatusPayload | null>(null)
@@ -72,6 +72,30 @@ export function TopNav({
                   {appVersion && <span className="text-[11px] font-medium text-[#7A7770]">v{appVersion}</span>}
                 </div>
                 <div>{isElectron ? 'Masaüstü Uygulaması' : 'Yerel Tarayıcı Deposu'}</div>
+              </div>
+              <div className="px-2 pb-1.5">
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#F4F2ED] p-1">
+                  {(
+                    [
+                      { id: 'system', label: 'Sistem' },
+                      { id: 'light', label: 'Açık' },
+                      { id: 'dark', label: 'Koyu' },
+                    ] as { id: ThemeMode; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setThemeMode(opt.id)}
+                      className={`rounded-lg py-1 text-[11px] font-semibold transition ${
+                        state.themeMode === opt.id
+                          ? 'bg-[#1C1B19] text-white shadow-xs'
+                          : 'text-[#7A7770] hover:text-[#1C1B19]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="my-1 h-px bg-black/[0.06]" />
               {isElectron && (
@@ -134,26 +158,46 @@ export function TopNav({
           })}
         </nav>
 
-        {/* Sağ: Günlük Denge Yüzdesi */}
-        <button
-          type="button"
-          onClick={() => onChangeTab('today')}
-          className="hidden flex-shrink-0 items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1B19] shadow-xs ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2] sm:flex"
-          title="Günlük denge puanı"
-        >
-          <span
-            className="h-2 w-2 rounded-full transition-colors"
-            style={{
-              backgroundColor:
-                metrics.dailyPct >= 75
-                  ? '#5B8A68'
-                  : metrics.dailyPct >= 45
-                    ? '#D49B4B'
-                    : '#D97E6A',
+        {/* Sağ: Tema Geçişi & Günlük Denge Yüzdesi */}
+        <div className="flex flex-shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const next: Record<ThemeMode, ThemeMode> = {
+                system: 'light',
+                light: 'dark',
+                dark: 'system',
+              }
+              setThemeMode(next[state.themeMode])
             }}
-          />
-          <span>%{metrics.dailyPct}</span>
-        </button>
+            title={`Tema: ${state.themeMode === 'system' ? 'Sistem (Windows)' : state.themeMode === 'light' ? 'Açık' : 'Koyu'}`}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#1C1B19] shadow-xs ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2]"
+          >
+            {state.themeMode === 'system' && <Monitor className="h-4 w-4 text-[#7A7770]" />}
+            {state.themeMode === 'light' && <Sun className="h-4 w-4 text-[#D49B4B]" />}
+            {state.themeMode === 'dark' && <Moon className="h-4 w-4 text-[#9A8AC4]" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChangeTab('today')}
+            className="hidden flex-shrink-0 items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1B19] shadow-xs ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2] sm:flex"
+            title="Günlük denge puanı"
+          >
+            <span
+              className="h-2 w-2 rounded-full transition-colors"
+              style={{
+                backgroundColor:
+                  metrics.dailyPct >= 75
+                    ? '#5B8A68'
+                    : metrics.dailyPct >= 45
+                      ? '#D49B4B'
+                      : '#D97E6A',
+              }}
+            />
+            <span>%{metrics.dailyPct}</span>
+          </button>
+        </div>
       </div>
 
       {/* Uygulama İçi Güncelleme Çubuğu (Yalnızca Electron) */}

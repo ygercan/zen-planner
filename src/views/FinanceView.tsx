@@ -164,7 +164,7 @@ export function FinanceView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 md:col-span-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:col-span-3">
             {[
               { label: 'Gelir', val: formatTL(income), sub: 'Düzenli akış' },
               { label: 'Hedef Bütçe', val: formatTL(budget), sub: period === 'month' ? 'Aylık limit' : 'Haftalık limit' },
