@@ -1,6 +1,6 @@
 [package]
 name = "zen-planner"
-version = "0.5.0"
+version = "0.5.1"
 description = "Zen Planner — Sakin ve minimalist Türkçe yaşam planlayıcısı"
 authors = ["Yusuf Gökhan Ercan"]
 edition = "2021"

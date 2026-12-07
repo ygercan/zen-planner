@@ -57,6 +57,7 @@ export function CalendarView() {
   }
 
   const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`
+  const isCurrentMonth = monthPrefix === getTodayIso().slice(0, 7)
   const monthHighlights = state.events.filter((ev) => ev.date.startsWith(monthPrefix))
 
   return (
@@ -80,19 +81,26 @@ export function CalendarView() {
           >
             <ChevronRight className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              const nowIso = getTodayIso()
-              const nowDt = parseIsoDate(nowIso)
-              setYear(nowDt.getFullYear())
-              setMonth(nowDt.getMonth())
-              setSelectedIso(nowIso)
-            }}
-            className="rounded-full bg-[#ECE9E2] px-3 py-1 text-xs font-medium text-[#1C1B19] hover:bg-[#E1DDD3]"
-          >
-            Bu ay
-          </button>
+          {isCurrentMonth ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECE9E2]/70 px-3 py-1 text-xs font-medium text-[#7A7770]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#5B8A68]" />
+              Bu ay
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                const nowIso = getTodayIso()
+                const nowDt = parseIsoDate(nowIso)
+                setYear(nowDt.getFullYear())
+                setMonth(nowDt.getMonth())
+                setSelectedIso(nowIso)
+              }}
+              className="rounded-full bg-[#ECE9E2] px-3 py-1 text-xs font-medium text-[#1C1B19] hover:bg-[#E1DDD3]"
+            >
+              Bu aya dön
+            </button>
+          )}
         </div>
 
         {/* Seçili güne hızlı etkinlik ekleme */}
