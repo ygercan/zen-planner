@@ -1,6 +1,6 @@
 [package]
 name = "zen-planner"
-version = "0.2.0"
+version = "0.3.0"
 description = "Zen Planner — Sakin ve minimalist Türkçe yaşam planlayıcısı"
 authors = ["Yusuf Gökhan Ercan"]
 edition = "2021"
@@ -14,5 +14,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"

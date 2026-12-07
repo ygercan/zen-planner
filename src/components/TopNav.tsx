@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { getVersion } from '@tauri-apps/api/app'
+import { relaunch } from '@tauri-apps/plugin-process'
+import { check, Update } from '@tauri-apps/plugin-updater'
 import { Download, Monitor, Moon, RefreshCw, RotateCcw, Sparkles, Sun } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
-import { UpdaterStatusPayload } from '../types/electron'
 import { TabId, ThemeMode } from '../types/planner'
 
 const TABS: { id: TabId; label: string }[] = [
@@ -16,6 +18,18 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'finance', label: 'Finans' },
 ]
 
+type UpdateStatus =
+  | { state: 'checking' }
+  | { state: 'available'; version: string }
+  | { state: 'up-to-date' }
+  | { state: 'downloading'; percent: number }
+  | { state: 'downloaded'; version: string }
+  | { state: 'error'; message: string }
+
+function detectTauri(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}
+
 export function TopNav({
   activeTab,
   onChangeTab,
@@ -26,9 +40,10 @@ export function TopNav({
   const { state, metrics, setThemeMode, exportJson, resetDemo } = usePlanner()
   const [menuOpen, setMenuOpen] = useState(false)
   const [appVersion, setAppVersion] = useState<string | null>(null)
-  const [updateStatus, setUpdateStatus] = useState<UpdaterStatusPayload | null>(null)
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null)
+  const pendingUpdateRef = useRef<Update | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const isElectron = Boolean(window.zenApp)
+  const isTauri = detectTauri()
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -40,15 +55,59 @@ export function TopNav({
     return () => document.removeEventListener('mousedown', handleOutside)
   }, [])
 
+  const handleCheckUpdate = useCallback(async (quiet = false) => {
+    if (!isTauri) return
+    if (!quiet) setUpdateStatus({ state: 'checking' })
+    try {
+      const update = await check()
+      if (update) {
+        pendingUpdateRef.current = update
+        setUpdateStatus({ state: 'available', version: update.version })
+      } else {
+        pendingUpdateRef.current = null
+        if (!quiet) setUpdateStatus({ state: 'up-to-date' })
+      }
+    } catch (err) {
+      if (!quiet) {
+        const msg = err instanceof Error ? err.message : String(err)
+        setUpdateStatus({ state: 'error', message: msg })
+      }
+    }
+  }, [isTauri])
+
+  const handleDownloadAndInstall = async () => {
+    const update = pendingUpdateRef.current
+    if (!update) return
+    let totalBytes = 0
+    let downloadedBytes = 0
+    setUpdateStatus({ state: 'downloading', percent: 0 })
+    try {
+      await update.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          totalBytes = event.data.contentLength ?? 0
+        } else if (event.event === 'Progress') {
+          downloadedBytes += event.data.chunkLength
+          const pct = totalBytes > 0 ? Math.min(100, Math.round((downloadedBytes / totalBytes) * 100)) : 0
+          setUpdateStatus({ state: 'downloading', percent: pct })
+        } else if (event.event === 'Finished') {
+          setUpdateStatus({ state: 'downloaded', version: update.version })
+        }
+      })
+      setUpdateStatus({ state: 'downloaded', version: update.version })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      setUpdateStatus({ state: 'error', message: msg })
+    }
+  }
+
   useEffect(() => {
-    const api = window.zenApp
-    if (!api) return
-    api.getVersion().then(setAppVersion).catch(() => {})
-    const unsub = api.onUpdateStatus((payload) => {
-      setUpdateStatus(payload)
-    })
-    return unsub
-  }, [])
+    if (!isTauri) return
+    getVersion().then(setAppVersion).catch(() => {})
+    const timer = setTimeout(() => {
+      handleCheckUpdate(true)
+    }, 4000)
+    return () => clearTimeout(timer)
+  }, [isTauri, handleCheckUpdate])
 
   return (
     <header className="sticky top-0 z-30 bg-[#F4F2ED]/90 backdrop-blur-md">
@@ -71,7 +130,7 @@ export function TopNav({
                   <span>Zen Planner</span>
                   {appVersion && <span className="text-[11px] font-medium text-[#7A7770]">v{appVersion}</span>}
                 </div>
-                <div>{isElectron ? 'Masaüstü Uygulaması' : 'Yerel Tarayıcı Deposu'}</div>
+                <div>{isTauri ? 'Tauri Masaüstü' : 'Yerel Tarayıcı Deposu'}</div>
               </div>
               <div className="px-2 pb-1.5">
                 <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#F4F2ED] p-1">
@@ -98,11 +157,11 @@ export function TopNav({
                 </div>
               </div>
               <div className="my-1 h-px bg-black/[0.06]" />
-              {isElectron && (
+              {isTauri && (
                 <button
                   type="button"
                   onClick={() => {
-                    window.zenApp?.checkForUpdates()
+                    handleCheckUpdate(false)
                     setMenuOpen(false)
                   }}
                   className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#1C1B19] transition hover:bg-[#F4F2ED]"
@@ -200,8 +259,8 @@ export function TopNav({
         </div>
       </div>
 
-      {/* Uygulama İçi Güncelleme Çubuğu (Yalnızca Electron) */}
-      {isElectron && updateStatus && updateStatus.state !== 'up-to-date' && (
+      {/* Uygulama İçi Güncelleme Çubuğu (Tauri) */}
+      {isTauri && updateStatus && updateStatus.state !== 'up-to-date' && (
         <div className="mx-auto max-w-[1360px] px-4 pb-2 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-black/[0.07] bg-white px-4 py-2 text-xs shadow-xs">
             <div className="flex items-center gap-2 text-[#1C1B19]">
@@ -213,15 +272,12 @@ export function TopNav({
                 </span>
               )}
               {updateStatus.state === 'downloading' && (
-                <span>Güncelleme indiriliyor... %{updateStatus.percent}</span>
+                <span>Güncelleme indiriliyor ve kuruluyor... %{updateStatus.percent}</span>
               )}
               {updateStatus.state === 'downloaded' && (
                 <span>
-                  <strong>v{updateStatus.version}</strong> indirildi ve kuruluma hazır.
+                  <strong>v{updateStatus.version}</strong> kuruldu, uygulamak için yeniden başlat.
                 </span>
-              )}
-              {updateStatus.state === 'dev' && (
-                <span>Geliştirme modundasın — otomatik güncelleme paketlenmiş sürümde çalışır.</span>
               )}
               {updateStatus.state === 'error' && (
                 <span className="text-[#D97E6A]">Güncelleme hatası: {updateStatus.message}</span>
@@ -232,19 +288,19 @@ export function TopNav({
               {updateStatus.state === 'available' && (
                 <button
                   type="button"
-                  onClick={() => window.zenApp?.downloadUpdate()}
+                  onClick={handleDownloadAndInstall}
                   className="rounded-full bg-[#1C1B19] px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-[#33312E]"
                 >
-                  İndir
+                  İndir ve Kur
                 </button>
               )}
               {updateStatus.state === 'downloaded' && (
                 <button
                   type="button"
-                  onClick={() => window.zenApp?.installUpdate()}
+                  onClick={() => relaunch()}
                   className="rounded-full bg-[#5B8A68] px-3.5 py-1 text-[11px] font-semibold text-white hover:opacity-90"
                 >
-                  Yeniden Başlat ve Kur
+                  Yeniden Başlat
                 </button>
               )}
               <button
@@ -259,10 +315,10 @@ export function TopNav({
         </div>
       )}
 
-      {isElectron && updateStatus?.state === 'up-to-date' && (
+      {isTauri && updateStatus?.state === 'up-to-date' && (
         <div className="mx-auto max-w-[1360px] px-4 pb-2 sm:px-6">
           <div className="flex items-center justify-between rounded-2xl border border-black/[0.06] bg-white px-4 py-1.5 text-xs text-[#7A7770]">
-            <span>Uygulama güncel (v{appVersion ?? '0.1.0'}).</span>
+            <span>Uygulama güncel (v{appVersion ?? '0.3.0'}).</span>
             <button
               type="button"
               onClick={() => setUpdateStatus(null)}

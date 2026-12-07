@@ -109,8 +109,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme
     document.documentElement.classList.toggle('dark', resolvedTheme === 'dark')
-    window.zenApp?.setThemeMode?.(state.themeMode).catch(() => {})
-  }, [resolvedTheme, state.themeMode])
+  }, [resolvedTheme])
 
   useEffect(() => {
     try {
