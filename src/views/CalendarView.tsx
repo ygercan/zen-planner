@@ -2,29 +2,17 @@ import { FormEvent, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
 import { CalendarEvent } from '../types/planner'
-
-const MONTHS_TR = [
-  'Ocak',
-  'Şubat',
-  'Mart',
-  'Nisan',
-  'Mayıs',
-  'Haziran',
-  'Temmuz',
-  'Ağustos',
-  'Eylül',
-  'Ekim',
-  'Kasım',
-  'Aralık',
-]
+import { getTodayIso, MONTHS_FULL_TR, parseIsoDate } from '../utils/date'
 
 const DAYS_SHORT = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
 
 export function CalendarView() {
   const { state, addEvent, updateEvent, deleteEvent } = usePlanner()
-  const [year, setYear] = useState(2026)
-  const [month, setMonth] = useState(11) // 11 = Aralık (0-indexed)
-  const [selectedIso, setSelectedIso] = useState('2026-12-07')
+  const initialToday = getTodayIso()
+  const initialDate = parseIsoDate(initialToday)
+  const [year, setYear] = useState(initialDate.getFullYear())
+  const [month, setMonth] = useState(initialDate.getMonth())
+  const [selectedIso, setSelectedIso] = useState(initialToday)
   const [newTitle, setNewTitle] = useState('')
   const [newCategory, setNewCategory] = useState<CalendarEvent['category']>('work')
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -83,7 +71,7 @@ export function CalendarView() {
             <ChevronLeft className="h-4 w-4" />
           </button>
           <h1 className="font-display text-2xl font-bold text-[#1C1B19]">
-            {MONTHS_TR[month]} {year}
+            {MONTHS_FULL_TR[month]} {year}
           </h1>
           <button
             type="button"
@@ -95,9 +83,11 @@ export function CalendarView() {
           <button
             type="button"
             onClick={() => {
-              setYear(2026)
-              setMonth(11)
-              setSelectedIso('2026-12-07')
+              const nowIso = getTodayIso()
+              const nowDt = parseIsoDate(nowIso)
+              setYear(nowDt.getFullYear())
+              setMonth(nowDt.getMonth())
+              setSelectedIso(nowIso)
             }}
             className="rounded-full bg-[#ECE9E2] px-3 py-1 text-xs font-medium text-[#1C1B19] hover:bg-[#E1DDD3]"
           >

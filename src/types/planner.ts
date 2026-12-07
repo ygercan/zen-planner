@@ -88,7 +88,18 @@ export interface NotePage {
   id: string
   title: string
   content: string
+  fontFamily?: 'sans' | 'serif' | 'mono'
   updatedAt: string
+}
+
+export type IncomeCategory = 'Maaş' | 'Freelance' | 'Yatırım' | 'Ek Gelir' | 'Diğer'
+
+export interface IncomeItem {
+  id: string
+  date: string
+  title: string
+  category: IncomeCategory
+  amount: number
 }
 
 export type ExpenseCategory =
@@ -147,6 +158,7 @@ export interface PlannerState {
   habits: HabitItem[]
   notes: NotePage[]
   expenses: ExpenseItem[]
+  incomes: IncomeItem[]
   bills: BillItem[]
   monthlyBudget: number
   monthlyIncome: number

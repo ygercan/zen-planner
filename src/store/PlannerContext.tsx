@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { DEFAULT_MODULES, seedData, WEEK_DAYS } from '../data/seedData'
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createSeedData, DEFAULT_MODULES, seedData } from '../data/seedData'
 import {
   BillItem,
   CalendarEvent,
@@ -7,9 +7,12 @@ import {
   ExpenseCategory,
   ExpenseItem,
   GroceryItem,
+  IncomeCategory,
+  IncomeItem,
   MealDay,
   ModuleConfig,
   MoodLevel,
+  NotePage,
   PlannerState,
   RoutineStep,
   ScheduleBlock,
@@ -20,6 +23,13 @@ import {
   ThemeMode,
   WorkoutEntry,
 } from '../types/planner'
+import {
+  addDays,
+  getDayOfWeekIndex,
+  getTodayIso,
+  getWeekDays,
+  WeekDayInfo,
+} from '../utils/date'
 
 const STORAGE_KEY = 'zen-planner-v1'
 
@@ -38,6 +48,11 @@ interface PlannerContextValue {
   currentDayLog: DayLog
   resolvedTheme: 'light' | 'dark'
   setThemeMode: (mode: ThemeMode) => void
+  selectedDateIso: string
+  weekDays: WeekDayInfo[]
+  setSelectedDateIso: (iso: string) => void
+  goToToday: () => void
+  shiftWeek: (deltaWeeks: number) => void
   setSelectedDayIndex: (idx: number) => void
   toggleTask: (id: string) => void
   addTask: (title: string, category: TaskCategory, priority?: TaskPriority, dueDate?: string) => void
@@ -75,11 +90,14 @@ interface PlannerContextValue {
   updateHabit: (habitId: string, name: string) => void
   deleteHabit: (habitId: string) => void
   createNote: () => string
-  updateNote: (id: string, patch: { title?: string; content?: string }) => void
+  updateNote: (id: string, patch: { title?: string; content?: string; fontFamily?: NotePage['fontFamily'] }) => void
   deleteNote: (id: string) => void
-  addExpense: (title: string, amount: number, category: ExpenseCategory) => void
-  updateExpense: (id: string, patch: Partial<Pick<ExpenseItem, 'title' | 'amount' | 'category'>>) => void
+  addExpense: (title: string, amount: number, category: ExpenseCategory, date?: string) => void
+  updateExpense: (id: string, patch: Partial<Pick<ExpenseItem, 'title' | 'amount' | 'category' | 'date'>>) => void
   deleteExpense: (id: string) => void
+  addIncome: (title: string, amount: number, category: IncomeCategory, date?: string) => void
+  updateIncome: (id: string, patch: Partial<Pick<IncomeItem, 'title' | 'amount' | 'category' | 'date'>>) => void
+  deleteIncome: (id: string) => void
   toggleBill: (id: string) => void
   addBill: (name: string, amount: number, dueDay: number) => void
   updateBill: (id: string, patch: Partial<Omit<BillItem, 'id'>>) => void
@@ -101,31 +119,28 @@ function uid(prefix: string): string {
 }
 
 function loadInitialState(): PlannerState {
+  const freshSeed = createSeedData()
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return seedData
+    if (!raw) return freshSeed
     const parsed = JSON.parse(raw) as Partial<PlannerState>
-    const merged: PlannerState = { ...seedData, ...parsed }
+    const merged: PlannerState = { ...freshSeed, ...parsed }
 
-    // Migrate pre-v0.3.1 localStorage states cleanly without losing user's Monday edits
+    // Migrate pre-v0.3.1 localStorage states cleanly
     if (!parsed.dayLogs) {
-      const baseMonday: DayLog = {
-        waterGlasses: parsed.waterGlasses ?? seedData.waterGlasses,
-        mood: parsed.mood ?? seedData.mood,
-        doneScheduleIds: (parsed.schedule ?? seedData.schedule).filter((s) => s.done).map((s) => s.id),
-        doneRoutineIds: (parsed.routineSteps ?? seedData.routineSteps).filter((r) => r.done).map((r) => r.id),
-        doneTrackerIds: (parsed.trackerChecks ?? seedData.trackerChecks).filter((t) => t.done).map((t) => t.id),
+      const todayIso = getTodayIso()
+      const baseDay: DayLog = {
+        waterGlasses: parsed.waterGlasses ?? freshSeed.waterGlasses,
+        mood: parsed.mood ?? freshSeed.mood,
+        doneScheduleIds: (parsed.schedule ?? freshSeed.schedule).filter((s) => s.done).map((s) => s.id),
+        doneRoutineIds: (parsed.routineSteps ?? freshSeed.routineSteps).filter((r) => r.done).map((r) => r.id),
+        doneTrackerIds: (parsed.trackerChecks ?? freshSeed.trackerChecks).filter((t) => t.done).map((t) => t.id),
       }
-      merged.dayLogs = { ...(seedData.dayLogs ?? {}), '2026-12-07': baseMonday }
+      merged.dayLogs = { ...(freshSeed.dayLogs ?? {}), [todayIso]: baseDay }
     }
 
-    // Ensure Tue-Sun seed tasks exist if migrating from v0.3.0
-    const existingIds = new Set(merged.tasks.map((t) => t.id))
-    const missingWeekTasks = seedData.tasks.filter(
-      (t) => t.dueDate !== '2026-12-07' && !t.carryover && !existingIds.has(t.id),
-    )
-    if (missingWeekTasks.length > 0) {
-      merged.tasks = [...merged.tasks, ...missingWeekTasks]
+    if (!Array.isArray(parsed.incomes)) {
+      merged.incomes = freshSeed.incomes
     }
 
     // Ensure modules list is normalized & includes all known modules
@@ -133,7 +148,7 @@ function loadInitialState(): PlannerState {
 
     return merged
   } catch {
-    return seedData
+    return freshSeed
   }
 }
 
@@ -177,8 +192,7 @@ function calcPct(done: number, total: number): number {
   return Math.round((done / total) * 100)
 }
 
-function computeDayMetrics(state: PlannerState, dayIdx: number): PlannerMetrics {
-  const iso = WEEK_DAYS[dayIdx]?.iso ?? WEEK_DAYS[0].iso
+function computeDayMetrics(state: PlannerState, iso: string, dayIdx: number): PlannerMetrics {
   const log = getDayLog(state, iso)
 
   const dayTasks = state.tasks.filter((t) => !t.carryover && t.dueDate === iso)
@@ -225,11 +239,25 @@ function computeDayMetrics(state: PlannerState, dayIdx: number): PlannerMetrics 
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PlannerState>(loadInitialState)
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(() => getTodayIso())
+  const lastKnownTodayRef = useRef<string>(getTodayIso())
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
       ? window.matchMedia('(prefers-color-scheme: dark)').matches
       : false,
   )
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const currentToday = getTodayIso()
+      if (currentToday !== lastKnownTodayRef.current) {
+        const prevToday = lastKnownTodayRef.current
+        lastKnownTodayRef.current = currentToday
+        setSelectedDateIso((prev) => (prev === prevToday ? currentToday : prev))
+      }
+    }, 60000)
+    return () => clearInterval(interval)
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return
@@ -255,23 +283,24 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state])
 
+  const weekDays = useMemo(() => getWeekDays(selectedDateIso), [selectedDateIso])
+  const selectedDayIdx = getDayOfWeekIndex(selectedDateIso)
+
   const dayMetrics = useMemo<PlannerMetrics[]>(
-    () => WEEK_DAYS.map((_, idx) => computeDayMetrics(state, idx)),
-    [state],
+    () => weekDays.map((d, idx) => computeDayMetrics(state, d.iso, idx)),
+    [state, weekDays],
   )
 
-  const selectedIso = WEEK_DAYS[state.selectedDayIndex]?.iso ?? WEEK_DAYS[0].iso
-  const currentDayLog = useMemo(() => getDayLog(state, selectedIso), [state, selectedIso])
-  const metrics = dayMetrics[state.selectedDayIndex] ?? dayMetrics[0]
+  const currentDayLog = useMemo(() => getDayLog(state, selectedDateIso), [state, selectedDateIso])
+  const metrics = dayMetrics[selectedDayIdx] ?? dayMetrics[0]
 
   const updateCurrentDayLog = (updater: (log: DayLog) => DayLog) => {
     setState((prev) => {
-      const iso = WEEK_DAYS[prev.selectedDayIndex]?.iso ?? WEEK_DAYS[0].iso
-      const curr = getDayLog(prev, iso)
+      const curr = getDayLog(prev, selectedDateIso)
       const next = updater(curr)
       return {
         ...prev,
-        dayLogs: { ...(prev.dayLogs ?? {}), [iso]: next },
+        dayLogs: { ...(prev.dayLogs ?? {}), [selectedDateIso]: next },
       }
     })
   }
@@ -282,8 +311,28 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     dayMetrics,
     currentDayLog,
     resolvedTheme,
+    selectedDateIso,
+    weekDays,
+    setSelectedDateIso: (iso) => {
+      setSelectedDateIso(iso)
+      setState((prev) => ({ ...prev, selectedDayIndex: getDayOfWeekIndex(iso) }))
+    },
+    goToToday: () => {
+      const today = getTodayIso()
+      setSelectedDateIso(today)
+      setState((prev) => ({ ...prev, selectedDayIndex: getDayOfWeekIndex(today) }))
+    },
+    shiftWeek: (deltaWeeks) => {
+      const nextIso = addDays(selectedDateIso, deltaWeeks * 7)
+      setSelectedDateIso(nextIso)
+      setState((prev) => ({ ...prev, selectedDayIndex: getDayOfWeekIndex(nextIso) }))
+    },
     setThemeMode: (themeMode) => setState((prev) => ({ ...prev, themeMode })),
-    setSelectedDayIndex: (idx) => setState((prev) => ({ ...prev, selectedDayIndex: idx })),
+    setSelectedDayIndex: (idx) => {
+      const targetIso = weekDays[idx]?.iso ?? getTodayIso()
+      setSelectedDateIso(targetIso)
+      setState((prev) => ({ ...prev, selectedDayIndex: idx }))
+    },
 
     toggleTask: (id) =>
       setState((prev) => ({
@@ -291,7 +340,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         tasks: prev.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
       })),
 
-    addTask: (title, category, priority = 'medium', dueDate = '2026-12-07') => {
+    addTask: (title, category, priority = 'medium', dueDate = selectedDateIso) => {
       const clean = title.trim()
       if (!clean) return
       setState((prev) => ({
@@ -320,7 +369,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) =>
-          t.id === id ? { ...t, carryover: false, dueDate: '2026-12-07' } : t,
+          t.id === id ? { ...t, carryover: false, dueDate: getTodayIso() } : t,
         ),
       })),
 
@@ -457,8 +506,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
     toggleRoutineStep: (id) =>
       setState((prev) => {
-        const iso = WEEK_DAYS[prev.selectedDayIndex]?.iso ?? WEEK_DAYS[0].iso
-        const curr = getDayLog(prev, iso)
+        const curr = getDayLog(prev, selectedDateIso)
         const exists = curr.doneRoutineIds.includes(id)
         const nextIds = exists
           ? curr.doneRoutineIds.filter((x) => x !== id)
@@ -466,12 +514,12 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           routineSteps:
-            prev.selectedDayIndex === 0
+            selectedDateIso === getTodayIso()
               ? prev.routineSteps.map((r) => (r.id === id ? { ...r, done: !exists } : r))
               : prev.routineSteps,
           dayLogs: {
             ...(prev.dayLogs ?? {}),
-            [iso]: { ...curr, doneRoutineIds: nextIds },
+            [selectedDateIso]: { ...curr, doneRoutineIds: nextIds },
           },
         }
       }),
@@ -584,13 +632,13 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     deleteNote: (id) =>
       setState((prev) => ({ ...prev, notes: prev.notes.filter((n) => n.id !== id) })),
 
-    addExpense: (title, amount, category) => {
+    addExpense: (title, amount, category, date) => {
       const clean = title.trim()
       if (!clean || amount <= 0) return
-      const today = new Date().toISOString().slice(0, 10)
+      const targetDate = date || getTodayIso()
       setState((prev) => ({
         ...prev,
-        expenses: [{ id: uid('ex'), date: today, title: clean, category, amount }, ...prev.expenses],
+        expenses: [{ id: uid('ex'), date: targetDate, title: clean, category, amount }, ...prev.expenses],
       }))
     },
 
@@ -611,6 +659,40 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
     deleteExpense: (id) =>
       setState((prev) => ({ ...prev, expenses: prev.expenses.filter((e) => e.id !== id) })),
+
+    addIncome: (title, amount, category, date) => {
+      const clean = title.trim()
+      if (!clean || amount <= 0) return
+      const targetDate = date || getTodayIso()
+      setState((prev) => ({
+        ...prev,
+        incomes: [
+          { id: uid('inc'), date: targetDate, title: clean, category, amount },
+          ...(prev.incomes ?? []),
+        ],
+      }))
+    },
+
+    updateIncome: (id, patch) =>
+      setState((prev) => ({
+        ...prev,
+        incomes: (prev.incomes ?? []).map((inc) =>
+          inc.id === id
+            ? {
+                ...inc,
+                ...patch,
+                title: patch.title !== undefined ? patch.title.trim() || inc.title : inc.title,
+                amount: patch.amount !== undefined && patch.amount > 0 ? patch.amount : inc.amount,
+              }
+            : inc,
+        ),
+      })),
+
+    deleteIncome: (id) =>
+      setState((prev) => ({
+        ...prev,
+        incomes: (prev.incomes ?? []).filter((inc) => inc.id !== id),
+      })),
 
     toggleBill: (id) =>
       setState((prev) => ({
@@ -719,7 +801,9 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
     resetDemo: () => {
       localStorage.removeItem(STORAGE_KEY)
-      setState(seedData)
+      const fresh = createSeedData()
+      setSelectedDateIso(getTodayIso())
+      setState(fresh)
     },
   }
 

@@ -2,9 +2,9 @@ import { FormEvent, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Droplets, Minus, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { ProgressRing } from '../components/ProgressRing'
 import { ZenStones } from '../components/ZenStones'
-import { WEEK_DAYS } from '../data/seedData'
 import { usePlanner } from '../store/PlannerContext'
 import { MoodLevel, TabId } from '../types/planner'
+import { getDayOfWeekIndex, getTodayIso, getWeekRangeLabel } from '../utils/date'
 
 export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const {
@@ -12,7 +12,11 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     metrics,
     dayMetrics,
     currentDayLog,
-    setSelectedDayIndex,
+    selectedDateIso,
+    weekDays,
+    setSelectedDateIso,
+    goToToday,
+    shiftWeek,
     toggleTask,
     addTask,
     updateTask,
@@ -47,7 +51,8 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const [editTrackerId, setEditTrackerId] = useState<string | null>(null)
   const [editTrackerLabel, setEditTrackerLabel] = useState('')
 
-  const selectedDay = WEEK_DAYS[state.selectedDayIndex] ?? WEEK_DAYS[0]
+  const todayIso = getTodayIso()
+  const selectedDay = weekDays[getDayOfWeekIndex(selectedDateIso)] ?? weekDays[0]
   const workTasks = state.tasks.filter(
     (t) => !t.carryover && t.category === 'work' && t.dueDate === selectedDay.iso,
   )
@@ -181,26 +186,26 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setSelectedDayIndex(Math.max(0, state.selectedDayIndex - 1))}
+              onClick={() => shiftWeek(-1)}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#66635C] ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2]"
-              aria-label="Önceki gün"
+              aria-label="Önceki hafta"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="rounded-full bg-white px-3.5 py-1 text-xs font-medium text-[#1C1B19] ring-1 ring-black/[0.06]">
-              7 Ara – 13 Ara
+              {getWeekRangeLabel(weekDays)}
             </span>
             <button
               type="button"
-              onClick={() => setSelectedDayIndex(Math.min(6, state.selectedDayIndex + 1))}
+              onClick={() => shiftWeek(1)}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#66635C] ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2]"
-              aria-label="Sonraki gün"
+              aria-label="Sonraki hafta"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
             <button
               type="button"
-              onClick={() => setSelectedDayIndex(0)}
+              onClick={goToToday}
               className="rounded-full bg-[#ECE9E2] px-3 py-1 text-xs font-medium text-[#1C1B19] transition hover:bg-[#E1DDD3]"
             >
               Bugün
@@ -210,20 +215,27 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
 
         <div className="no-scrollbar overflow-x-auto pb-1">
           <div className="grid min-w-[440px] grid-cols-7 gap-2.5">
-            {WEEK_DAYS.map((day, idx) => {
-              const active = idx === state.selectedDayIndex
+            {weekDays.map((day, idx) => {
+              const active = day.iso === selectedDateIso
+              const isToday = day.iso === todayIso
               const pct = dayRingValues[idx]
               return (
                 <button
-                  key={day.short}
+                  key={day.iso}
                   type="button"
-                  onClick={() => setSelectedDayIndex(idx)}
-                  className={`flex flex-col items-center justify-between gap-2 rounded-2xl px-2 py-3 transition-all ${
+                  onClick={() => setSelectedDateIso(day.iso)}
+                  className={`relative flex flex-col items-center justify-between gap-2 rounded-2xl px-2 py-3 transition-all ${
                     active
                       ? 'bg-[#1C1B19] text-white shadow-sm'
                       : 'bg-white text-[#1C1B19] ring-1 ring-black/[0.06] hover:bg-[#FAF9F6]'
                   }`}
                 >
+                  {isToday && (
+                    <span
+                      className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#5B8A68]"
+                      title="Bugün"
+                    />
+                  )}
                   <div className="text-center">
                     <div className={`text-xs font-semibold ${active ? 'text-white' : 'text-[#1C1B19]'}`}>
                       {day.short}

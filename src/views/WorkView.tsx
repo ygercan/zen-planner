@@ -1,11 +1,11 @@
 import { FormEvent, useState } from 'react'
 import { ArrowRight, Check, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { WEEK_DAYS } from '../data/seedData'
 import { usePlanner } from '../store/PlannerContext'
 import { TaskPriority } from '../types/planner'
 
 export function WorkView() {
-  const { state, toggleTask, addTask, updateTask, deleteTask, moveCarryoverToToday } = usePlanner()
+  const { state, weekDays, selectedDateIso, toggleTask, addTask, updateTask, deleteTask, moveCarryoverToToday } =
+    usePlanner()
   const [viewMode, setViewMode] = useState<'day' | 'week'>('day')
   const [title, setTitle] = useState('')
   const [priority, setPriority] = useState<TaskPriority>('medium')
@@ -19,7 +19,7 @@ export function WorkView() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (!title.trim()) return
-    addTask(title, 'work', priority, '2026-12-07')
+    addTask(title, 'work', priority, selectedDateIso)
     setTitle('')
   }
 
@@ -286,7 +286,7 @@ export function WorkView() {
       ) : (
         /* Hafta Görünümü */
         <div className="grid grid-cols-1 gap-3 md:grid-cols-7">
-          {WEEK_DAYS.map((d) => {
+          {weekDays.map((d) => {
             const dayTasks = state.tasks.filter((t) => t.category === 'work' && t.dueDate === d.iso)
             return (
               <div key={d.iso} className="zen-card flex flex-col gap-2.5 p-4">

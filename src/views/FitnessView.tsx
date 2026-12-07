@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react'
 import { Check, Dumbbell, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
 import { WorkoutEntry } from '../types/planner'
+import { getDaysInMonth, getMonthKey, getTodayIso, MONTHS_FULL_TR, parseIsoDate } from '../utils/date'
 
 export function FitnessView() {
   const { state, toggleWorkout, addWorkout, updateWorkout, deleteWorkout } = usePlanner()
@@ -27,7 +28,7 @@ export function FitnessView() {
     e.preventDefault()
     if (!activity.trim()) return
     addWorkout({
-      date: '2026-12-07',
+      date: getTodayIso(),
       activity: activity.trim(),
       type,
       durationMin: Number(durationMin) || 30,
@@ -47,8 +48,16 @@ export function FitnessView() {
     setEditingId(null)
   }
 
+  const todayIso = getTodayIso()
+  const todayDt = parseIsoDate(todayIso)
+  const currentMonthKey = getMonthKey(todayIso)
+  const currentMonthName = MONTHS_FULL_TR[todayDt.getMonth()]
+  const daysInCurrentMonth = getDaysInMonth(todayDt.getFullYear(), todayDt.getMonth())
+
   const activeTrainingDays = new Set(
-    state.workouts.filter((w) => w.done).map((w) => Number(w.date.slice(8, 10))),
+    state.workouts
+      .filter((w) => w.done && w.date.startsWith(currentMonthKey))
+      .map((w) => Number(w.date.slice(8, 10))),
   )
 
   return (
@@ -255,10 +264,10 @@ export function FitnessView() {
           <div className="rounded-3xl bg-[#1C1B19] p-5 text-white shadow-sm">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-sm font-semibold">Antrenman Günleri</h2>
-              <span className="text-xs text-white/60">Aralık</span>
+              <span className="text-xs text-white/60">{currentMonthName}</span>
             </div>
             <div className="grid grid-cols-7 gap-2 text-center">
-              {Array.from({ length: 31 }).map((_, idx) => {
+              {Array.from({ length: daysInCurrentMonth }).map((_, idx) => {
                 const day = idx + 1
                 const active = activeTrainingDays.has(day)
                 return (

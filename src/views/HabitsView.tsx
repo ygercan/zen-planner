@@ -1,10 +1,9 @@
 import { FormEvent, useState } from 'react'
 import { Check, Flame, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { WEEK_DAYS } from '../data/seedData'
 import { usePlanner } from '../store/PlannerContext'
 
 export function HabitsView() {
-  const { state, toggleHabitDay, addHabit, updateHabit, deleteHabit } = usePlanner()
+  const { state, weekDays, toggleHabitDay, addHabit, updateHabit, deleteHabit } = usePlanner()
   const [name, setName] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
@@ -54,7 +53,7 @@ export function HabitsView() {
           <thead>
             <tr className="border-b border-black/[0.06] text-left text-xs font-semibold text-[#7A7770]">
               <th className="pb-3 pr-4">Alışkanlık</th>
-              {WEEK_DAYS.map((d) => (
+              {weekDays.map((d) => (
                 <th key={d.short} className="pb-3 text-center">
                   {d.short}
                 </th>
@@ -109,7 +108,7 @@ export function HabitsView() {
                             ? 'border-[#5B8A68] bg-[#5B8A68] text-white'
                             : 'border-black/15 bg-[#FAF9F6] text-transparent hover:border-black/30'
                         }`}
-                        aria-label={`${habit.name} - ${WEEK_DAYS[idx].full}`}
+                        aria-label={`${habit.name} - ${weekDays[idx]?.full ?? ''}`}
                       >
                         <Check className="h-4 w-4 stroke-[2.5]" />
                       </button>

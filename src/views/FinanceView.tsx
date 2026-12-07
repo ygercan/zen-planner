@@ -1,9 +1,22 @@
 import { FormEvent, useState } from 'react'
-import { Check, Pencil, Plus, Trash2, Wallet, X } from 'lucide-react'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  FileDown,
+  Pencil,
+  Plus,
+  Trash2,
+  Wallet,
+  X,
+} from 'lucide-react'
+import { FinanceReportModal } from '../components/FinanceReportModal'
 import { usePlanner } from '../store/PlannerContext'
-import { ExpenseCategory } from '../types/planner'
+import { ExpenseCategory, IncomeCategory } from '../types/planner'
+import { formatMonthLabel, getMonthKey, getTodayIso, shiftMonthKey } from '../utils/date'
 
-const CATEGORIES: ExpenseCategory[] = ['Market', 'Yeme-İçme', 'Ulaşım', 'Kişisel', 'Faturalar']
+const EXPENSE_CATEGORIES: ExpenseCategory[] = ['Market', 'Yeme-İçme', 'Ulaşım', 'Kişisel', 'Faturalar']
+const INCOME_CATEGORIES: IncomeCategory[] = ['Maaş', 'Freelance', 'Yatırım', 'Ek Gelir', 'Diğer']
 
 const CAT_COLORS: Record<ExpenseCategory, string> = {
   Market: '#5B8A68',
@@ -23,19 +36,30 @@ export function FinanceView() {
     addExpense,
     updateExpense,
     deleteExpense,
+    addIncome,
+    updateIncome,
+    deleteIncome,
     toggleBill,
     addBill,
     updateBill,
     deleteBill,
     setFinanceTargets,
   } = usePlanner()
+
+  const currentMonthKey = getMonthKey(getTodayIso())
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthKey)
   const [period, setPeriod] = useState<'month' | 'week'>('month')
+  const [entryType, setEntryType] = useState<'expense' | 'income'>('expense')
+
   const [amount, setAmount] = useState('')
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<ExpenseCategory>('Market')
+  const [expenseCategory, setExpenseCategory] = useState<ExpenseCategory>('Market')
+  const [incomeCategory, setIncomeCategory] = useState<IncomeCategory>('Maaş')
+
   const [editingBudget, setEditingBudget] = useState(false)
   const [budgetDraft, setBudgetDraft] = useState(String(state.monthlyBudget))
   const [incomeDraft, setIncomeDraft] = useState(String(state.monthlyIncome))
+  const [reportOpen, setReportOpen] = useState(false)
 
   const [billName, setBillName] = useState('')
   const [billAmount, setBillAmount] = useState('')
@@ -50,20 +74,43 @@ export function FinanceView() {
   const [editExpAmount, setEditExpAmount] = useState('')
   const [editExpCat, setEditExpCat] = useState<ExpenseCategory>('Market')
 
+  const [editIncomeId, setEditIncomeId] = useState<string | null>(null)
+  const [editIncTitle, setEditIncTitle] = useState('')
+  const [editIncAmount, setEditIncAmount] = useState('')
+  const [editIncCat, setEditIncCat] = useState<IncomeCategory>('Maaş')
+
+  const monthExpenses = state.expenses.filter((e) => e.date.startsWith(selectedMonth))
+  const monthIncomes = (state.incomes ?? []).filter((i) => i.date.startsWith(selectedMonth))
+
   const factor = period === 'month' ? 1 : 0.25
   const budget = Math.round(state.monthlyBudget * factor)
-  const income = Math.round(state.monthlyIncome * factor)
 
-  const expenseSum = state.expenses.reduce((s, e) => s + e.amount, 0)
+  const expenseSum = monthExpenses.reduce((s, e) => s + e.amount, 0)
+  const loggedIncomeSum = monthIncomes.reduce((s, i) => s + i.amount, 0)
+  const effectiveIncome =
+    loggedIncomeSum > 0 ? Math.round(loggedIncomeSum * factor) : Math.round(state.monthlyIncome * factor)
+
   const paidBillsSum = state.bills.filter((b) => b.paid).reduce((s, b) => s + b.amount, 0)
   const totalSpent = period === 'month' ? expenseSum + paidBillsSum : expenseSum
-  const remaining = budget - totalSpent
+  const remainingBudget = budget - totalSpent
+  const netBalance = effectiveIncome - totalSpent
+  const savingsRate = effectiveIncome > 0 ? Math.round((netBalance / effectiveIncome) * 100) : 0
 
-  const handleAdd = (e: FormEvent) => {
+  const defaultDateForSelectedMonth = () => {
+    const today = getTodayIso()
+    return today.startsWith(selectedMonth) ? today : `${selectedMonth}-01`
+  }
+
+  const handleAddEntry = (e: FormEvent) => {
     e.preventDefault()
     const num = Number(amount)
     if (!title.trim() || !num || num <= 0) return
-    addExpense(title, num, category)
+    const date = defaultDateForSelectedMonth()
+    if (entryType === 'expense') {
+      addExpense(title, num, expenseCategory, date)
+    } else {
+      addIncome(title, num, incomeCategory, date)
+    }
     setAmount('')
     setTitle('')
   }
@@ -72,7 +119,10 @@ export function FinanceView() {
     e.preventDefault()
     const b = Number(budgetDraft)
     const inc = Number(incomeDraft)
-    setFinanceTargets(Number.isFinite(b) ? b : state.monthlyBudget, Number.isFinite(inc) ? inc : state.monthlyIncome)
+    setFinanceTargets(
+      Number.isFinite(b) ? b : state.monthlyBudget,
+      Number.isFinite(inc) ? inc : state.monthlyIncome,
+    )
     setEditingBudget(false)
   }
 
@@ -84,9 +134,9 @@ export function FinanceView() {
 
   return (
     <div className="space-y-5">
-      {/* Üst Dönem Geçişi */}
+      {/* Üst Başlık, Ay Seçici & Rapor Al */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex rounded-full bg-white p-1 ring-1 ring-black/[0.06]">
             <button
               type="button"
@@ -107,24 +157,59 @@ export function FinanceView() {
               Hafta
             </button>
           </div>
-          <h1 className="font-display text-2xl font-bold text-[#1C1B19]">Aralık 2026 Finans</h1>
+
+          <button
+            type="button"
+            onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white ring-1 ring-black/[0.06] hover:bg-[#ECE9E2]"
+            aria-label="Önceki ay"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <h1 className="font-display text-2xl font-bold text-[#1C1B19]">
+            {formatMonthLabel(selectedMonth)}
+          </h1>
+          <button
+            type="button"
+            onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white ring-1 ring-black/[0.06] hover:bg-[#ECE9E2]"
+            aria-label="Sonraki ay"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          {selectedMonth !== currentMonthKey && (
+            <button
+              type="button"
+              onClick={() => setSelectedMonth(currentMonthKey)}
+              className="rounded-full bg-[#ECE9E2] px-3 py-1 text-xs font-medium text-[#1C1B19] hover:bg-[#E1DDD3]"
+            >
+              Bu ay
+            </button>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={openBudgetEditor}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#1C1B19] ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2]"
-        >
-          <Pencil className="h-3.5 w-3.5 text-[#7A7770]" />
-          Bütçe Düzenle
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openBudgetEditor}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#1C1B19] ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2]"
+          >
+            <Pencil className="h-3.5 w-3.5 text-[#7A7770]" />
+            Bütçe Düzenle
+          </button>
+          <button
+            type="button"
+            onClick={() => setReportOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#1C1B19] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#33312E]"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            Rapor Al
+          </button>
+        </div>
       </div>
 
       {editingBudget && (
-        <form
-          onSubmit={handleSaveBudget}
-          className="zen-card flex flex-wrap items-end gap-3 p-5"
-        >
+        <form onSubmit={handleSaveBudget} className="zen-card flex flex-wrap items-end gap-3 p-5">
           <div className="min-w-[180px] flex-1">
             <label className="mb-1 block text-xs font-semibold text-[#7A7770]">
               Aylık Hedef Bütçe (₺)
@@ -139,7 +224,7 @@ export function FinanceView() {
           </div>
           <div className="min-w-[180px] flex-1">
             <label className="mb-1 block text-xs font-semibold text-[#7A7770]">
-              Aylık Gelir (₺)
+              Varsayılan Aylık Gelir (₺)
             </label>
             <input
               type="number"
@@ -173,25 +258,37 @@ export function FinanceView() {
           <div className="md:col-span-1">
             <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#7A7770]">
               <Wallet className="h-3.5 w-3.5 text-[#5B8A68]" />
-              Kalan Bütçe
+              Net Bakiye (Gelir − Gider)
             </div>
             <div
               className={`font-display text-4xl font-bold tracking-tight ${
-                remaining >= 0 ? 'text-[#1C1B19]' : 'text-[#D97E6A]'
+                netBalance >= 0 ? 'text-[#1C1B19]' : 'text-[#D97E6A]'
               }`}
             >
-              {formatTL(remaining)}
+              {formatTL(netBalance)}
             </div>
             <div className="mt-1 text-xs text-[#7A7770]">
-              Bütçe: {formatTL(budget)} · Harcanan: {formatTL(totalSpent)}
+              Kalan Bütçe: {formatTL(remainingBudget)} · Tasarruf: %{savingsRate}
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:col-span-3">
             {[
-              { label: 'Gelir', val: formatTL(income), sub: 'Düzenli akış' },
-              { label: 'Hedef Bütçe', val: formatTL(budget), sub: period === 'month' ? 'Aylık limit' : 'Haftalık limit' },
-              { label: 'Toplam Harcanan', val: formatTL(totalSpent), sub: `${state.expenses.length} kayıt` },
+              {
+                label: 'Aylık Gelir',
+                val: formatTL(effectiveIncome),
+                sub: loggedIncomeSum > 0 ? `${monthIncomes.length} gelir kaydı` : 'Hedef gelir',
+              },
+              {
+                label: 'Hedef Bütçe',
+                val: formatTL(budget),
+                sub: period === 'month' ? 'Aylık limit' : 'Haftalık limit',
+              },
+              {
+                label: 'Toplam Gider',
+                val: formatTL(totalSpent),
+                sub: `${monthExpenses.length} harcama + ödenen fatura`,
+              },
             ].map((kpi) => (
               <div key={kpi.label} className="rounded-2xl bg-[#F7F5F0] p-4">
                 <div className="text-xs font-medium text-[#7A7770]">{kpi.label}</div>
@@ -203,12 +300,35 @@ export function FinanceView() {
         </div>
       </section>
 
-      {/* Alt 3 Sütun: Harcama Ekle & Dağılım · Aylık Faturalar · Günlük Kayıt */}
+      {/* Alt 3 Sütun: Gelir/Gider Ekle & Dağılım · Aylık Faturalar · Gelir & Gider Kayıtları */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* 1. Hızlı Harcama + Nereye Gitti? */}
+        {/* 1. Hızlı Gelir / Harcama Ekle + Nereye Gitti? */}
         <div className="space-y-4">
-          <form onSubmit={handleAdd} className="zen-card space-y-3 p-5">
-            <h2 className="font-display text-base font-semibold text-[#1C1B19]">Harcama Ekle</h2>
+          <form onSubmit={handleAddEntry} className="zen-card space-y-3 p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-semibold text-[#1C1B19]">İşlem Ekle</h2>
+              <div className="inline-flex rounded-full bg-[#F4F2ED] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setEntryType('expense')}
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                    entryType === 'expense' ? 'bg-[#1C1B19] text-white' : 'text-[#7A7770]'
+                  }`}
+                >
+                  Gider
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryType('income')}
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                    entryType === 'income' ? 'bg-[#5B8A68] text-white' : 'text-[#7A7770]'
+                  }`}
+                >
+                  Gelir
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
@@ -222,26 +342,41 @@ export function FinanceView() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ne için?"
+                placeholder={entryType === 'expense' ? 'Harcama açıklaması...' : 'Gelir kaynağı...'}
                 className="col-span-2 rounded-xl bg-[#F4F2ED] px-3 py-2 text-sm text-[#1C1B19] focus:outline-none"
               />
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
-                    category === cat
-                      ? 'bg-[#1C1B19] text-white'
-                      : 'bg-[#F4F2ED] text-[#66635C] hover:bg-[#ECE9E2]'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+              {entryType === 'expense'
+                ? EXPENSE_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setExpenseCategory(cat)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
+                        expenseCategory === cat
+                          ? 'bg-[#1C1B19] text-white'
+                          : 'bg-[#F4F2ED] text-[#66635C] hover:bg-[#ECE9E2]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))
+                : INCOME_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setIncomeCategory(cat)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
+                        incomeCategory === cat
+                          ? 'bg-[#5B8A68] text-white'
+                          : 'bg-[#F4F2ED] text-[#66635C] hover:bg-[#ECE9E2]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
             </div>
 
             <button
@@ -249,7 +384,7 @@ export function FinanceView() {
               className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#1C1B19] py-2.5 text-xs font-semibold text-white hover:bg-[#33312E]"
             >
               <Plus className="h-3.5 w-3.5" />
-              Harcama Ekle
+              {entryType === 'expense' ? 'Gider Ekle' : 'Gelir Ekle'}
             </button>
           </form>
 
@@ -258,8 +393,8 @@ export function FinanceView() {
               Nereye Gitti?
             </h3>
             <div className="space-y-2.5">
-              {CATEGORIES.map((cat) => {
-                const sum = state.expenses
+              {EXPENSE_CATEGORIES.map((cat) => {
+                const sum = monthExpenses
                   .filter((e) => e.category === cat)
                   .reduce((s, e) => s + e.amount, 0)
                 const pct = expenseSum > 0 ? Math.round((sum / expenseSum) * 100) : 0
@@ -455,111 +590,253 @@ export function FinanceView() {
           </ul>
         </div>
 
-        {/* 3. Günlük Harcama Kaydı */}
-        <div className="zen-card p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-base font-semibold text-[#1C1B19]">Harcama Kaydı</h2>
-            <span className="text-xs font-semibold text-[#1C1B19]">{formatTL(expenseSum)}</span>
+        {/* 3. Gelir & Harcama Kayıtları */}
+        <div className="space-y-4">
+          {/* Gelir Kayıtları */}
+          <div className="zen-card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-base font-semibold text-[#1C1B19]">Gelir Kayıtları</h2>
+              <span className="text-xs font-semibold text-[#5B8A68]">{formatTL(loggedIncomeSum)}</span>
+            </div>
+
+            {monthIncomes.length === 0 ? (
+              <p className="text-xs text-[#7A7770]">Bu ay için gelir kaydı yok.</p>
+            ) : (
+              <ul className="space-y-2">
+                {monthIncomes.map((inc) =>
+                  editIncomeId === inc.id ? (
+                    <li key={inc.id}>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          const amt = Number(editIncAmount)
+                          if (!editIncTitle.trim() || !amt || amt <= 0) return
+                          updateIncome(inc.id, {
+                            title: editIncTitle,
+                            amount: amt,
+                            category: editIncCat,
+                          })
+                          setEditIncomeId(null)
+                        }}
+                        className="space-y-2 rounded-2xl border border-[#1C1B19]/20 bg-[#F7F5F0] p-2.5"
+                      >
+                        <input
+                          type="text"
+                          value={editIncTitle}
+                          onChange={(e) => setEditIncTitle(e.target.value)}
+                          autoFocus
+                          className="w-full rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            value={editIncAmount}
+                            onChange={(e) => setEditIncAmount(e.target.value)}
+                            className="w-20 rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                          />
+                          <select
+                            value={editIncCat}
+                            onChange={(e) => setEditIncCat(e.target.value as IncomeCategory)}
+                            className="flex-1 rounded-xl bg-white px-2 py-1 text-[11px] text-[#1C1B19] focus:outline-none"
+                          >
+                            {INCOME_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                          >
+                            Kaydet
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditIncomeId(null)}
+                            className="p-1 text-[#7A7770]"
+                            aria-label="İptal"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </form>
+                    </li>
+                  ) : (
+                    <li
+                      key={inc.id}
+                      className="group flex items-center justify-between rounded-2xl bg-[#F7F5F0] px-3.5 py-2.5"
+                    >
+                      <div>
+                        <div className="text-xs font-semibold text-[#1C1B19]">{inc.title}</div>
+                        <div className="text-[11px] text-[#7A7770]">
+                          {inc.category} · {inc.date}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[#5B8A68]">
+                          +{formatTL(inc.amount)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditIncomeId(inc.id)
+                            setEditIncTitle(inc.title)
+                            setEditIncAmount(String(inc.amount))
+                            setEditIncCat(inc.category)
+                          }}
+                          className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"
+                          aria-label="Düzenle"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteIncome(inc.id)}
+                          className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
+                          aria-label="Sil"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </li>
+                  ),
+                )}
+              </ul>
+            )}
           </div>
 
-          <ul className="space-y-2">
-            {state.expenses.map((ex) =>
-              editExpenseId === ex.id ? (
-                <li key={ex.id}>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      const amt = Number(editExpAmount)
-                      if (!editExpTitle.trim() || !amt || amt <= 0) return
-                      updateExpense(ex.id, { title: editExpTitle, amount: amt, category: editExpCat })
-                      setEditExpenseId(null)
-                    }}
-                    className="space-y-2 rounded-2xl border border-[#1C1B19]/20 bg-[#F7F5F0] p-2.5"
-                  >
-                    <input
-                      type="text"
-                      value={editExpTitle}
-                      onChange={(e) => setEditExpTitle(e.target.value)}
-                      autoFocus
-                      className="w-full rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
-                    />
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min={1}
-                        value={editExpAmount}
-                        onChange={(e) => setEditExpAmount(e.target.value)}
-                        className="w-20 rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
-                      />
-                      <select
-                        value={editExpCat}
-                        onChange={(e) => setEditExpCat(e.target.value as ExpenseCategory)}
-                        className="flex-1 rounded-xl bg-white px-2 py-1 text-[11px] text-[#1C1B19] focus:outline-none"
+          {/* Harcama Kayıtları */}
+          <div className="zen-card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-base font-semibold text-[#1C1B19]">Harcama Kaydı</h2>
+              <span className="text-xs font-semibold text-[#1C1B19]">{formatTL(expenseSum)}</span>
+            </div>
+
+            {monthExpenses.length === 0 ? (
+              <p className="text-xs text-[#7A7770]">Bu ay için harcama kaydı yok.</p>
+            ) : (
+              <ul className="space-y-2">
+                {monthExpenses.map((ex) =>
+                  editExpenseId === ex.id ? (
+                    <li key={ex.id}>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          const amt = Number(editExpAmount)
+                          if (!editExpTitle.trim() || !amt || amt <= 0) return
+                          updateExpense(ex.id, {
+                            title: editExpTitle,
+                            amount: amt,
+                            category: editExpCat,
+                          })
+                          setEditExpenseId(null)
+                        }}
+                        className="space-y-2 rounded-2xl border border-[#1C1B19]/20 bg-[#F7F5F0] p-2.5"
                       >
-                        {CATEGORIES.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="submit"
-                        className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
-                      >
-                        Kaydet
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditExpenseId(null)}
-                        className="p-1 text-[#7A7770]"
-                        aria-label="İptal"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </form>
-                </li>
-              ) : (
-                <li
-                  key={ex.id}
-                  className="group flex items-center justify-between rounded-2xl bg-[#F7F5F0] px-3.5 py-2.5"
-                >
-                  <div>
-                    <div className="text-xs font-semibold text-[#1C1B19]">{ex.title}</div>
-                    <div className="text-[11px] text-[#7A7770]">
-                      {ex.category} · {ex.date}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-[#1C1B19]">{formatTL(ex.amount)}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditExpenseId(ex.id)
-                        setEditExpTitle(ex.title)
-                        setEditExpAmount(String(ex.amount))
-                        setEditExpCat(ex.category)
-                      }}
-                      className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"
-                      aria-label="Düzenle"
+                        <input
+                          type="text"
+                          value={editExpTitle}
+                          onChange={(e) => setEditExpTitle(e.target.value)}
+                          autoFocus
+                          className="w-full rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            value={editExpAmount}
+                            onChange={(e) => setEditExpAmount(e.target.value)}
+                            className="w-20 rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
+                          />
+                          <select
+                            value={editExpCat}
+                            onChange={(e) => setEditExpCat(e.target.value as ExpenseCategory)}
+                            className="flex-1 rounded-xl bg-white px-2 py-1 text-[11px] text-[#1C1B19] focus:outline-none"
+                          >
+                            {EXPENSE_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-[#1C1B19] px-2.5 py-1 text-[11px] font-semibold text-white"
+                          >
+                            Kaydet
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditExpenseId(null)}
+                            className="p-1 text-[#7A7770]"
+                            aria-label="İptal"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </form>
+                    </li>
+                  ) : (
+                    <li
+                      key={ex.id}
+                      className="group flex items-center justify-between rounded-2xl bg-[#F7F5F0] px-3.5 py-2.5"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteExpense(ex.id)}
-                      className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
-                      aria-label="Sil"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </li>
-              ),
+                      <div>
+                        <div className="text-xs font-semibold text-[#1C1B19]">{ex.title}</div>
+                        <div className="text-[11px] text-[#7A7770]">
+                          {ex.category} · {ex.date}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[#1C1B19]">
+                          -{formatTL(ex.amount)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditExpenseId(ex.id)
+                            setEditExpTitle(ex.title)
+                            setEditExpAmount(String(ex.amount))
+                            setEditExpCat(ex.category)
+                          }}
+                          className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"
+                          aria-label="Düzenle"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteExpense(ex.id)}
+                          className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#D97E6A]"
+                          aria-label="Sil"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </li>
+                  ),
+                )}
+              </ul>
             )}
-          </ul>
+          </div>
         </div>
       </section>
+
+      <FinanceReportModal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        monthKey={selectedMonth}
+        incomes={monthIncomes}
+        expenses={monthExpenses}
+        bills={state.bills}
+        totalIncome={effectiveIncome}
+        totalExpense={totalSpent}
+        netBalance={netBalance}
+        savingsRate={savingsRate}
+        monthlyBudget={budget}
+      />
     </div>
   )
 }
