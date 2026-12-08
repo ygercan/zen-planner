@@ -356,4 +356,35 @@ export function createSeedData(): PlannerState {
   }
 }
 
+export function createEmptyState(): PlannerState {
+  const todayIso = getTodayIso()
+  return {
+    selectedDayIndex: getDayOfWeekIndex(todayIso),
+    themeMode: 'system',
+    modules: DEFAULT_MODULES,
+    todayLayout: DEFAULT_TODAY_LAYOUT,
+    todayCompactor: 'free',
+    waterGlasses: 0,
+    waterGoal: 8,
+    mood: 'mid',
+    monthlyBudget: 0,
+    monthlyIncome: 0,
+    tasks: [],
+    schedule: [],
+    trackerChecks: [],
+    dayLogs: {},
+    events: [],
+    groceries: [],
+    mealPlan: [],
+    routineSteps: [],
+    workouts: [],
+    weeklyWorkoutGoal: 4,
+    habits: [],
+    notes: [],
+    incomes: [],
+    expenses: [],
+    bills: [],
+  }
+}
+
 export const seedData: PlannerState = createSeedData()

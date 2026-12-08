@@ -1,6 +1,6 @@
 import { ChangeEvent, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, Download, RotateCcw, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Download, RotateCcw, Trash2, Upload, X } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
 import { ThemeMode } from '../types/planner'
 
@@ -15,11 +15,13 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
     exportJson,
     importJson,
     resetDemo,
+    clearAllData,
   } = usePlanner()
 
   const [waterGoalDraft, setWaterGoalDraft] = useState(state.waterGoal)
   const [workoutGoalDraft, setWorkoutGoalDraft] = useState(state.weeklyWorkoutGoal)
   const [importFeedback, setImportFeedback] = useState<string | null>(null)
+  const [confirmClear, setConfirmClear] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -27,6 +29,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
     setWaterGoalDraft(state.waterGoal)
     setWorkoutGoalDraft(state.weeklyWorkoutGoal)
     setImportFeedback(null)
+    setConfirmClear(false)
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -237,14 +240,22 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               </button>
               <button
                 type="button"
+                onClick={() => setConfirmClear((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FDF3F0] px-3.5 py-2 text-xs font-semibold text-[#D97E6A] transition hover:opacity-85"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Tüm Verileri Sil (Boş Başla)
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   resetDemo()
                   onClose()
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FDF3F0] px-3.5 py-2 text-xs font-semibold text-[#D97E6A] transition hover:opacity-85"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#F4F2ED] px-3.5 py-2 text-xs font-semibold text-[#7A7770] transition hover:bg-[#ECE9E2] hover:text-[#1C1B19]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Demo Verilerini Sıfırla
+                Demo Verilerini Yükle
               </button>
               <input
                 ref={fileInputRef}
@@ -254,6 +265,33 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
                 className="hidden"
               />
             </div>
+            {confirmClear && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D97E6A]/30 bg-[#FDF3F0] px-3.5 py-2.5 text-xs">
+                <span className="font-medium text-[#1C1B19]">
+                  Tüm görev, not, takvim ve finans kayıtları silinsin mi?
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="rounded-lg bg-white px-2.5 py-1 font-medium text-[#7A7770] ring-1 ring-black/[0.06] hover:text-[#1C1B19]"
+                  >
+                    Vazgeç
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearAllData()
+                      setConfirmClear(false)
+                      onClose()
+                    }}
+                    className="rounded-lg bg-[#D97E6A] px-2.5 py-1 font-semibold text-white hover:opacity-90"
+                  >
+                    Evet, Hepsini Sil
+                  </button>
+                </div>
+              </div>
+            )}
             {importFeedback && (
               <p className="mt-2 text-xs font-medium text-[#5B8A68]">{importFeedback}</p>
             )}

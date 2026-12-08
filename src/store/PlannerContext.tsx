@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { createSeedData, DEFAULT_MODULES, DEFAULT_TODAY_LAYOUT, seedData } from '../data/seedData'
+import {
+  createEmptyState,
+  createSeedData,
+  DEFAULT_MODULES,
+  DEFAULT_TODAY_LAYOUT,
+  seedData,
+} from '../data/seedData'
 import {
   BentoCardConfig,
   BentoCardId,
@@ -124,6 +130,7 @@ interface PlannerContextValue {
   exportJson: () => void
   importJson: (rawJson: string) => boolean
   resetDemo: () => void
+  clearAllData: () => void
 }
 
 const PlannerContext = createContext<PlannerContextValue | null>(null)
@@ -244,7 +251,10 @@ function emptyDayLog(): DayLog {
 }
 
 function getDayLog(state: PlannerState, iso: string): DayLog {
-  return state.dayLogs?.[iso] ?? seedData.dayLogs?.[iso] ?? emptyDayLog()
+  if (state.dayLogs) {
+    return state.dayLogs[iso] ?? emptyDayLog()
+  }
+  return seedData.dayLogs?.[iso] ?? emptyDayLog()
 }
 
 function calcPct(done: number, total: number): number {
@@ -917,6 +927,19 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       const fresh = createSeedData()
       setSelectedDateIso(getTodayIso())
       setState(fresh)
+    },
+
+    clearAllData: () => {
+      setSelectedDateIso(getTodayIso())
+      setState((prev) => ({
+        ...createEmptyState(),
+        themeMode: prev.themeMode,
+        modules: prev.modules,
+        todayLayout: prev.todayLayout,
+        todayCompactor: prev.todayCompactor,
+        waterGoal: prev.waterGoal,
+        weeklyWorkoutGoal: prev.weeklyWorkoutGoal,
+      }))
     },
   }
 

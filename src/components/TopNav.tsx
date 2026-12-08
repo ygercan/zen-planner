@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getVersion } from '@tauri-apps/api/app'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, Update } from '@tauri-apps/plugin-updater'
-import { Download, Monitor, Moon, RefreshCw, RotateCcw, Settings, Sparkles, Sun } from 'lucide-react'
+import { Download, Monitor, Moon, RefreshCw, RotateCcw, Settings, Sparkles, Sun, Trash2 } from 'lucide-react'
 import { usePlanner } from '../store/PlannerContext'
 import { TabId, ThemeMode } from '../types/planner'
 import { SettingsModal } from './SettingsModal'
@@ -26,8 +26,9 @@ export function TopNav({
   activeTab: TabId
   onChangeTab: (tab: TabId) => void
 }) {
-  const { state, metrics, modules, setThemeMode, exportJson, resetDemo } = usePlanner()
+  const { state, metrics, modules, setThemeMode, exportJson, resetDemo, clearAllData } = usePlanner()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [confirmClearMenu, setConfirmClearMenu] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [appVersion, setAppVersion] = useState<string | null>(null)
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null)
@@ -39,6 +40,7 @@ export function TopNav({
     function handleOutside(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false)
+        setConfirmClearMenu(false)
       }
     }
     document.addEventListener('mousedown', handleOutside)
@@ -106,7 +108,10 @@ export function TopNav({
         <div className="relative flex-shrink-0" ref={menuRef}>
           <button
             type="button"
-            onClick={() => setMenuOpen((o) => !o)}
+            onClick={() => {
+              setMenuOpen((o) => !o)
+              setConfirmClearMenu(false)
+            }}
             title="Hesap ve Yedekleme"
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-semibold text-[#1C1B19] shadow-xs ring-1 ring-black/[0.07] transition hover:bg-[#ECE9E2]"
           >
@@ -185,13 +190,30 @@ export function TopNav({
               <button
                 type="button"
                 onClick={() => {
-                  resetDemo()
+                  if (!confirmClearMenu) {
+                    setConfirmClearMenu(true)
+                    return
+                  }
+                  clearAllData()
+                  setConfirmClearMenu(false)
                   setMenuOpen(false)
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#D97E6A] transition hover:bg-[#FDF3F0]"
               >
+                <Trash2 className="h-3.5 w-3.5" />
+                {confirmClearMenu ? 'Emin misin? Dokunarak Sil' : 'Tüm Verileri Sil'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetDemo()
+                  setConfirmClearMenu(false)
+                  setMenuOpen(false)
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#7A7770] transition hover:bg-[#F4F2ED] hover:text-[#1C1B19]"
+              >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Demo Verilerini Sıfırla
+                Demo Verilerini Yükle
               </button>
             </div>
           )}
