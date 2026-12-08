@@ -505,6 +505,65 @@
       color: var(--ink-muted); font-size: 13px;
     }
     .empty-state.show { display: block; }
+
+    /* Section 9: Modular Widget Catalog & Data Contracts */
+    .wgt-contract {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--bg-inner);
+      border: 1px dashed var(--border-med);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+    }
+    .wgt-contract code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      color: var(--ink-secondary);
+    }
+    .new-db-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      background: rgba(212, 155, 75, 0.2);
+      color: #D49B4B;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .mini-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+    }
+    .mini-cal-day {
+      position: relative;
+      padding: 5px 2px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      background: var(--bg-inner);
+      transition: all 0.15s ease;
+    }
+    .mini-cal-day:hover { background: var(--bg-subtle); }
+    .mini-cal-day.active { background: var(--pill-dark-bg); color: var(--pill-dark-ink); font-weight: 700; }
+    .mini-cal-dot {
+      position: absolute;
+      bottom: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 4px;
+      height: 4px;
+      border-radius: 9999px;
+    }
   </style>
 </head>
 <body>
@@ -544,6 +603,7 @@
         <a class="jump-link" href="#sec-nav">6. Navigasyon</a>
         <a class="jump-link" href="#sec-bento">7. Bento Kart Havuzu (Canlı Boyut)</a>
         <a class="jump-link" href="#sec-modules">8. Modül Parçaları &amp; Modal</a>
+        <a class="jump-link" href="#sec-widgets">9. Widget Kataloğu (10 Yeni)</a>
       </nav>
     </div>
   </header>
@@ -1108,6 +1168,27 @@
         </div>
       </div>
     </section>
+
+    <!-- 9. MODÜLER WIDGET KATALOĞU & VERİ SÖZLEŞMELERİ -->
+    <section id="sec-widgets" class="pool-section">
+      <div class="section-head">
+        <h2>9. Modüler Widget Kataloğu &amp; Veri Sözleşmeleri (10 Yeni Widget)</h2>
+        <p>Ana Pano'ya tüm modüllerden eklenebilecek widget önerileri · Her kartın ihtiyaç duyduğu DB tablosu/alanı altında işaretlidir</p>
+      </div>
+
+      <div class="bento-lab-toolbar">
+        <div id="wgtModuleFilters" class="row"></div>
+        <div class="row">
+          <button id="toggleContractBtn" type="button" class="btn-pill btn-dark">🗄 Veri Sözleşmesi: Açık</button>
+          <button type="button" class="btn-pill btn-soft wgt-preset-btn" data-preset="default">Varsayılan</button>
+          <button type="button" class="btn-pill btn-soft wgt-preset-btn" data-preset="compact4">Tümü 1/3 · K</button>
+          <button type="button" class="btn-pill btn-soft wgt-preset-btn" data-preset="half6">Tümü 1/2 · N</button>
+          <button type="button" class="btn-pill btn-soft wgt-preset-btn" data-preset="wide8">Tümü Tam · G</button>
+        </div>
+      </div>
+
+      <div id="widgetCatalogGrid" class="bento-grid-12"></div>
+    </section>
   </main>
 
   <!-- Modal Overlay -->
@@ -1229,6 +1310,7 @@
       bBar.style.width = currentPct + '%';
       bBar.style.backgroundColor = currentPct >= 90 ? '#D97E6A' : '#5B8A68';
       renderBentoLab();
+      if (typeof renderWidgetCatalog === 'function') renderWidgetCatalog();
     }
     document.getElementById('globalPct').addEventListener('input', (e) => syncGlobalPct(e.target.value));
 
@@ -1755,6 +1837,522 @@
       });
       document.getElementById('emptyState').classList.toggle('show', !anyVisible);
     });
+
+    // ---------- Section 9: Modular Widget Catalog & Data Contracts ----------
+    let wgtShowContracts = true;
+    let wgtActiveModule = 'Tümü';
+    const wgtDefaults = [
+      { id: 'grocery', code: '#WGT-GROCERY', module: 'Alışveriş', label: 'Hızlı Market Listesi', span: 4, density: 'normal', db: 'groceries(id, name, category, list_id, done)', isNewDb: null },
+      { id: 'habits', code: '#WGT-HABITS', module: 'Alışkanlıklar', label: 'Alışkanlık Zinciri & Seri', span: 4, density: 'normal', db: 'habits + habit_logs(habit_id, date)', isNewDb: 'YENİ DB: habit_logs' },
+      { id: 'fitness', code: '#WGT-FITNESS', module: 'Spor', label: 'Haftalık Spor & Süre Dağılımı', span: 4, density: 'normal', db: 'workouts + goals.weekly_workout_goal', isNewDb: null },
+      { id: 'note', code: '#WGT-NOTE', module: 'Notlar', label: 'Sabitli Not / Hızlı Karalama', span: 4, density: 'normal', db: 'notes(id, title, content, pinned)', isNewDb: 'YENİ DB: notes.pinned' },
+      { id: 'minical', code: '#WGT-MINICAL', module: 'Takvim', label: 'Mini Ay Takvimi (Aralık)', span: 4, density: 'normal', db: 'calendar_events(id, title, date, category)', isNewDb: null },
+      { id: 'bills', code: '#WGT-BILLS', module: 'Finans', label: 'Yaklaşan Faturalar', span: 4, density: 'normal', db: 'bills + bill_payments(bill_id, month_key, paid_at)', isNewDb: 'YENİ DB: bill_payments' },
+      { id: 'expense', code: '#WGT-EXPENSE', module: 'Finans', label: 'Hızlı İşlem Ekle (Gelir/Gider)', span: 4, density: 'normal', db: 'transactions(id, type, title, amount, category, date)', isNewDb: null },
+      { id: 'carryover', code: '#WGT-CARRYOVER', module: 'İş', label: 'Devreden / Gecikmiş İşler', span: 4, density: 'normal', db: 'tasks(id, title, due_date, carryover, done)', isNewDb: null },
+      { id: 'focus', code: '#WGT-FOCUS', module: 'Odak', label: 'Zen Odak Zamanlayıcı', span: 4, density: 'normal', db: 'focus_sessions(id, date, duration_min, task_id?)', isNewDb: 'YENİ DB: focus_sessions' },
+      { id: 'pulse', code: '#WGT-PULSE', module: 'Odak', label: 'Günlük Nabız Şeridi', span: 8, density: 'compact', db: 'selector(tasks, day_logs, transactions, monthly_targets)', isNewDb: null },
+    ];
+    let wgtState = JSON.parse(JSON.stringify(wgtDefaults));
+
+    // Interactive widget states
+    let wgtGroceryFilter = 'Tümü';
+    const wgtGroceries = [
+      { name: 'Avokado (2 adet)', cat: 'Market', done: false },
+      { name: 'Yulaf sütü', cat: 'Market', done: true },
+      { name: 'Bulaşık deterjanı', cat: 'Ev', done: false },
+      { name: 'Ekşi maya ekmek', cat: 'Market', done: false },
+    ];
+    const wgtHabits = [
+      { name: '20 dk Yürüyüş', days: [true, true, true, true, false, true, false] },
+      { name: '2L Su İç', days: [true, true, false, true, true, true, true] },
+      { name: '15 Sayfa Kitap', days: [false, true, true, true, false, false, false] },
+    ];
+    const wgtWorkouts = [
+      { name: 'Üst Vücut Kuvvet', meta: '45 dk', type: 'Kuvvet', done: true },
+      { name: '5K Tempo Koşu', meta: '32 dk', type: 'Kardiyo', done: true },
+      { name: 'Mobilite & Esneme', meta: '20 dk', type: 'Mobilite', done: false },
+    ];
+    let wgtNotePinned = true;
+    let wgtNoteBody = 'Ana ekran artık sadece Bugün değil, modüllerden gelen canlı widget merkezi olacak. Önce veri ihtiyaçlarını netleştirip sonra DB şemasını kuruyoruz.';
+    let wgtCalSelectedDay = 9;
+    const wgtCalEvents = {
+      9: [{ title: 'Diş hekimi kontrolü', color: '#9A8AC4' }],
+      13: [{ title: 'Pazar aile kahvaltısı', color: '#D97E6A' }, { title: 'Koşu kulübü 5K', color: '#D49B4B' }],
+      18: [{ title: 'Sprint Planlama', color: '#5B8A68' }],
+      24: [{ title: 'Aylık finans kapanışı', color: '#5B8A68' }],
+    };
+    const wgtBills = [
+      { name: 'Ev Kirası', day: 15, amount: 22000, paid: true },
+      { name: 'İnternet & Fiber', day: 20, amount: 690, paid: false },
+      { name: 'Elektrik', day: 24, amount: 760, paid: false },
+    ];
+    let wgtTxType = 'Gider';
+    let wgtTxCat = 'Market';
+    const wgtTxRecent = [
+      { type: 'Gider', title: 'Organik Market', amount: 1240, cat: 'Market' },
+      { type: 'Gelir', title: 'Danışmanlık Faturası', amount: 18500, cat: 'İş' },
+    ];
+    let wgtCarryover = [
+      { title: 'Vergi beyannamesi evrakı', daysAgo: '2 gün önce' },
+      { title: 'Tasarım sistemi yedek notları', daysAgo: 'Dün' },
+      { title: 'Banka kartı limit güncellemesi', daysAgo: '3 gün önce' },
+    ];
+    let wgtFocusMin = 25;
+    let wgtFocusSec = 25 * 60;
+    let wgtFocusRunning = false;
+    let wgtFocusDoneCount = 2;
+    let wgtFocusInterval = null;
+
+    function formatClock(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function renderWgtModuleFilters() {
+      const mods = ['Tümü', ...new Set(wgtDefaults.map((w) => w.module))];
+      const el = document.getElementById('wgtModuleFilters');
+      el.innerHTML = mods.map((m) => `
+        <button type="button" class="btn-pill ${wgtActiveModule === m ? 'btn-dark' : 'btn-soft'} wgt-mod-btn" data-mod="${m}">
+          ${m}
+        </button>`).join('');
+      el.querySelectorAll('.wgt-mod-btn').forEach((b) => b.addEventListener('click', () => {
+        wgtActiveModule = b.dataset.mod;
+        renderWgtModuleFilters();
+        renderWidgetCatalog();
+      }));
+    }
+
+    function renderWidgetBody(w) {
+      const isCompact = w.density === 'compact';
+      const isTall = w.density === 'tall';
+      const padClass = 'd-' + w.density;
+
+      if (w.id === 'grocery') {
+        const filtered = wgtGroceries.filter((g) => wgtGroceryFilter === 'Tümü' || g.cat === wgtGroceryFilter);
+        const list = isCompact ? filtered.slice(0, 3) : filtered;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">🛒 Alışveriş</strong>
+                <div class="compact-group">
+                  ${['Tümü', 'Market', 'Ev'].map((f) => `<button type="button" class="compact-btn wgt-groc-filter ${wgtGroceryFilter===f?'active':''}" data-f="${f}">${f}</button>`).join('')}
+                </div>
+              </div>
+              <div class="two-col-wide">
+                ${list.map((g) => {
+                  const realIdx = wgtGroceries.indexOf(g);
+                  return `
+                    <button type="button" class="chk-row wgt-groc-chk" data-idx="${realIdx}" style="justify-content:space-between">
+                      <span style="display:flex;align-items:center;gap:8px">
+                        <span class="chk-box" style="${g.done?'background:#5B8A68;border-color:#5B8A68':''}">${g.done?'✓':''}</span>
+                        <span class="${g.done?'is-done-text':''}">${g.name}</span>
+                      </span>
+                      <span class="zen-badge" style="background:var(--bg-canvas);color:var(--ink-muted)">${g.cat}</span>
+                    </button>`;
+                }).join('')}
+              </div>
+            </div>
+            ${!isCompact ? `<form class="wgt-groc-form" style="margin-top:10px"><input type="text" class="zen-input" placeholder="+ Ürün ekle (Enter)..." /></form>` : ''}
+          </div>`;
+      }
+
+      if (w.id === 'habits') {
+        const labels = ['P', 'S', 'Ç', 'P', 'C', 'C', 'P'];
+        const list = isCompact ? wgtHabits.slice(0, 2) : wgtHabits;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                <strong class="font-display" style="font-size:15px">🔥 Alışkanlıklar</strong>
+                <span class="btn-ghost">Tümü →</span>
+              </div>
+              <div class="two-col-wide">
+                ${list.map((h, hi) => {
+                  const streak = h.days.filter(Boolean).length;
+                  return `
+                    <div class="row" style="justify-content:space-between;padding:8px 10px;border-radius:14px;background:var(--bg-inner)">
+                      <div>
+                        <div style="font-size:12px;font-weight:600">${h.name}</div>
+                        <div class="small muted">Seri: <strong style="color:#5B8A68">${streak}g</strong></div>
+                      </div>
+                      <div class="row" style="gap:3px">
+                        ${h.days.map((on, di) => `
+                          <button type="button" class="wgt-habit-dot" data-hi="${hi}" data-di="${di}"
+                            style="width:20px;height:20px;border-radius:9999px;font-size:9px;font-weight:700;background:${on?'#5B8A68':'var(--bg-card)'};color:${on?'#fff':'var(--ink-muted)'};border:1px solid var(--border-soft)">
+                            ${labels[di]}
+                          </button>`).join('')}
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'fitness') {
+        const doneCount = wgtWorkouts.filter((x) => x.done).length;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">🏃 Haftalık Spor</strong>
+                <strong class="tabular" style="font-size:13px;color:#D49B4B">${doneCount} / 4 antrenman</strong>
+              </div>
+              <div style="display:flex;height:8px;border-radius:9999px;overflow:hidden;gap:2px;margin-bottom:10px">
+                <div style="width:46%;background:#D49B4B"></div>
+                <div style="width:33%;background:#5B8A68"></div>
+                <div style="width:21%;background:#9A8AC4"></div>
+              </div>
+              ${!isCompact ? `
+                <div class="two-col-wide">
+                  ${wgtWorkouts.map((wo, idx) => `
+                    <button type="button" class="chk-row wgt-wo-chk" data-idx="${idx}" style="justify-content:space-between">
+                      <span style="display:flex;align-items:center;gap:8px">
+                        <span class="chk-box" style="${wo.done?'background:#D49B4B;border-color:#D49B4B':''}">${wo.done?'✓':''}</span>
+                        <span class="${wo.done?'is-done-text':''}">${wo.name}</span>
+                      </span>
+                      <span class="small muted tabular">${wo.meta}</span>
+                    </button>`).join('')}
+                </div>` : '<div class="small muted">Kuvvet 45 dk · Kardiyo 32 dk · Mobilite 20 dk</div>'}
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'note') {
+        const words = wgtNoteBody.trim() ? wgtNoteBody.trim().split(/\s+/).length : 0;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">📝 Hızlı Not</strong>
+                <div class="row" style="gap:6px">
+                  <span id="wgtNoteStats" class="small muted tabular">${words} kelime</span>
+                  <button type="button" class="btn-pill wgt-note-pin ${wgtNotePinned?'btn-dark':'btn-soft'}" style="padding:3px 9px;font-size:11px">
+                    ${wgtNotePinned ? '📌 Sabit' : 'Sabitle'}
+                  </button>
+                </div>
+              </div>
+              <textarea id="wgtNoteArea" class="zen-input" rows="${isCompact ? 2 : isTall ? 5 : 3}" style="resize:none;line-height:1.5">${wgtNoteBody}</textarea>
+              ${isTall ? '<div class="row" style="margin-top:8px"><span class="zen-badge" style="background:var(--bg-inner);color:var(--ink-muted)">Son notlar: Mimari Kararlar · Alışveriş Notu</span></div>' : ''}
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'minical') {
+        const dayEvs = wgtCalEvents[wgtCalSelectedDay] || [];
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">📅 Aralık 2026</strong>
+                <span class="small muted">${wgtCalSelectedDay} Ara seçili</span>
+              </div>
+              <div class="mini-cal-grid" style="margin-bottom:8px">
+                ${['P','S','Ç','P','C','C','P'].map((d) => `<div class="small muted" style="font-weight:700;padding-bottom:2px">${d}</div>`).join('')}
+                ${Array.from({ length: 14 }, (_, idx) => idx + 7).map((day) => {
+                  const evs = wgtCalEvents[day];
+                  return `
+                    <button type="button" class="mini-cal-day wgt-cal-day ${day===wgtCalSelectedDay?'active':''}" data-day="${day}">
+                      ${day}
+                      ${evs ? `<span class="mini-cal-dot" style="background:${evs[0].color}"></span>` : ''}
+                    </button>`;
+                }).join('')}
+              </div>
+              ${!isCompact ? `
+                <div style="padding:8px 10px;border-radius:12px;background:var(--bg-inner);font-size:12px">
+                  ${dayEvs.length ? dayEvs.map((ev) => `<div class="row" style="gap:6px"><span style="width:7px;height:7px;border-radius:9999px;background:${ev.color}"></span><span>${ev.title}</span></div>`).join('') : '<span class="muted">Seçili günde etkinlik yok</span>'}
+                </div>` : ''}
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'bills') {
+        const unpaidSum = wgtBills.filter((b) => !b.paid).reduce((s, b) => s + b.amount, 0);
+        const list = isCompact ? wgtBills.slice(0, 2) : wgtBills;
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">🧾 Aylık Faturalar</strong>
+                <span class="zen-badge tabular" style="background:var(--bg-canvas);color:${unpaidSum>0?'#D97E6A':'#5B8A68'}">
+                  Kalan: ₺${unpaidSum.toLocaleString('tr-TR')}
+                </span>
+              </div>
+              <div class="two-col-wide">
+                ${list.map((b, idx) => `
+                  <button type="button" class="chk-row wgt-bill-chk" data-idx="${idx}" style="justify-content:space-between;padding:7px 10px;border-radius:12px;background:var(--bg-inner)">
+                    <span style="display:flex;align-items:center;gap:8px">
+                      <span class="chk-box" style="${b.paid?'background:#5B8A68;border-color:#5B8A68':''}">${b.paid?'✓':''}</span>
+                      <span class="${b.paid?'is-done-text':''}">${b.name} <span class="small muted">(${b.day}.gün)</span></span>
+                    </span>
+                    <strong class="tabular" style="font-size:12px">₺${b.amount.toLocaleString('tr-TR')}</strong>
+                  </button>`).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'expense') {
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">💸 Hızlı İşlem</strong>
+                <div class="seg-bar">
+                  ${['Gider', 'Gelir'].map((t) => `<button type="button" class="seg-btn wgt-tx-type ${wgtTxType===t?'active':''}" data-t="${t}" style="padding:3px 9px;font-size:11px">${t}</button>`).join('')}
+                </div>
+              </div>
+              <form class="wgt-tx-form" style="display:flex;gap:6px;margin-bottom:8px">
+                <input name="amt" type="number" class="zen-input" placeholder="₺" style="width:76px" required />
+                <input name="title" type="text" class="zen-input" placeholder="Açıklama..." required />
+                <button type="submit" class="btn-pill btn-dark" style="padding:6px 12px;flex-shrink:0">+</button>
+              </form>
+              <div class="row" style="gap:4px;margin-bottom:8px">
+                ${['Market', 'Yeme-İçme', 'Ulaşım', 'İş'].map((c) => `<button type="button" class="btn-pill wgt-tx-cat ${wgtTxCat===c?'btn-dark':'btn-soft'}" data-c="${c}" style="padding:3px 8px;font-size:10px">${c}</button>`).join('')}
+              </div>
+              ${!isCompact ? `
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  ${wgtTxRecent.slice(0, isTall ? 4 : 2).map((tx) => `
+                    <div class="row small" style="justify-content:space-between;padding:5px 9px;border-radius:10px;background:var(--bg-inner)">
+                      <span>${tx.title} <span class="muted">· ${tx.cat}</span></span>
+                      <strong class="tabular" style="color:${tx.type==='Gelir'?'#5B8A68':'#D97E6A'}">${tx.type==='Gelir'?'+':'-'}₺${tx.amount.toLocaleString('tr-TR')}</strong>
+                    </div>`).join('')}
+                </div>` : ''}
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'carryover') {
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">⏳ Devreden İşler</strong>
+                <span class="zen-badge tabular" style="background:rgba(217,126,106,0.16);color:#D97E6A">${wgtCarryover.length} bekliyor</span>
+              </div>
+              <div class="two-col-wide">
+                ${wgtCarryover.length ? wgtCarryover.slice(0, isCompact ? 2 : 4).map((t, idx) => `
+                  <div class="row" style="justify-content:space-between;padding:7px 10px;border-radius:12px;background:var(--bg-inner)">
+                    <div><div style="font-size:12px;font-weight:500">${t.title}</div><div class="small muted">${t.daysAgo}</div></div>
+                    <button type="button" class="btn-pill btn-soft wgt-carry-move" data-idx="${idx}" style="padding:4px 9px;font-size:11px">Bugüne Al →</button>
+                  </div>`).join('') : '<div class="small muted" style="padding:10px 0">Devreden görev kalmadı ✓</div>'}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (w.id === 'focus') {
+        return `
+          <div class="zen-card bento-card ${padClass}">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <strong class="font-display" style="font-size:15px">⏱ Zen Odak</strong>
+                <span class="small muted tabular">${wgtFocusDoneCount} oturum tamam</span>
+              </div>
+              <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+                <div id="wgtTimerDisplay" class="font-display tabular" style="font-size:${isCompact?28:34}px;font-weight:700">${formatClock(wgtFocusSec)}</div>
+                <div class="compact-group">
+                  ${[15, 25, 50].map((m) => `<button type="button" class="compact-btn wgt-focus-preset ${wgtFocusMin===m?'active':''}" data-m="${m}">${m}d</button>`).join('')}
+                </div>
+              </div>
+              <div class="row">
+                <button type="button" class="btn-pill btn-dark wgt-focus-toggle" style="flex:1">${wgtFocusRunning ? 'Duraklat' : 'Başlat'}</button>
+                <button type="button" class="btn-pill btn-soft wgt-focus-reset">Sıfırla</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      // pulse
+      return `
+        <div class="zen-card bento-card ${padClass}">
+          <div>
+            <div class="row" style="justify-content:space-between;margin-bottom:8px">
+              <strong class="font-display" style="font-size:15px">✦ Günlük Nabız</strong>
+              <span class="small muted">Çoklu modül canlı özet</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px">
+              <div class="kpi-box" style="padding:9px"><div class="small muted">Günlük Tamam</div><strong class="font-display tabular" style="font-size:17px">%${currentPct}</strong></div>
+              <div class="kpi-box" style="padding:9px"><div class="small muted">Su Takibi</div><strong class="font-display tabular" style="font-size:17px;color:#5E97B8">${waterCount}/8</strong></div>
+              <div class="kpi-box" style="padding:9px"><div class="small muted">Enerji</div><strong class="font-display" style="font-size:17px">${moodActive}</strong></div>
+              <div class="kpi-box" style="padding:9px"><div class="small muted">Bütçe Kullanım</div><strong class="font-display tabular" style="font-size:17px;color:#5B8A68">%28</strong></div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderWidgetCatalog() {
+      const grid = document.getElementById('widgetCatalogGrid');
+      const filtered = wgtState.filter((w) => wgtActiveModule === 'Tümü' || w.module === wgtActiveModule);
+      grid.innerHTML = filtered.map((w) => {
+        const realIdx = wgtState.indexOf(w);
+        return `
+          <div class="bento-slot pool-item-bento edit-frame" data-span="${w.span}" data-id="${w.code}" data-label="${w.label.toLowerCase()} ${w.module.toLowerCase()} ${w.db.toLowerCase()} widget">
+            <div class="bento-chrome">
+              <div class="row" style="gap:6px">
+                <span class="zen-badge" style="background:var(--bg-card);padding:2px 7px;font-size:10px">${w.module}</span>
+                <strong>${w.label}</strong>
+                <button type="button" class="id-badge" data-id="${w.code}">${w.code}</button>
+              </div>
+              <div class="row" style="gap:4px">
+                <div class="compact-group">
+                  ${[4,6,8,12].map((sp) => `<button type="button" class="compact-btn wgt-span-btn ${w.span===sp?'active':''}" data-idx="${realIdx}" data-span="${sp}">${sp===4?'1/3':sp===6?'1/2':sp===8?'2/3':'Tam'}</button>`).join('')}
+                </div>
+                <div class="compact-group">
+                  ${[['compact','K'],['normal','N'],['tall','G']].map(([d,l]) => `<button type="button" class="compact-btn wgt-dens-btn ${w.density===d?'active':''}" data-idx="${realIdx}" data-dens="${d}">${l}</button>`).join('')}
+                </div>
+              </div>
+            </div>
+            ${renderWidgetBody(w)}
+            ${wgtShowContracts ? `
+              <div class="wgt-contract">
+                <span><strong>Veri:</strong> <code>${w.db}</code></span>
+                ${w.isNewDb ? `<span class="new-db-pill">${w.isNewDb}</span>` : ''}
+              </div>` : ''}
+          </div>`;
+      }).join('');
+
+      // Wire controls cleanly
+      grid.querySelectorAll('.wgt-span-btn').forEach((b) => b.addEventListener('click', () => {
+        wgtState[Number(b.dataset.idx)].span = Number(b.dataset.span);
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-dens-btn').forEach((b) => b.addEventListener('click', () => {
+        wgtState[Number(b.dataset.idx)].density = b.dataset.dens;
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-groc-filter').forEach((b) => b.addEventListener('click', () => {
+        wgtGroceryFilter = b.dataset.f;
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-groc-chk').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx);
+        wgtGroceries[i].done = !wgtGroceries[i].done;
+        renderWidgetCatalog();
+      }));
+      const gForm = grid.querySelector('.wgt-groc-form');
+      if (gForm) gForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = gForm.querySelector('input');
+        const val = inp.value.trim();
+        if (!val) return;
+        wgtGroceries.unshift({ name: val, cat: wgtGroceryFilter === 'Ev' ? 'Ev' : 'Market', done: false });
+        renderWidgetCatalog();
+      });
+      grid.querySelectorAll('.wgt-habit-dot').forEach((b) => b.addEventListener('click', () => {
+        const hi = Number(b.dataset.hi), di = Number(b.dataset.di);
+        wgtHabits[hi].days[di] = !wgtHabits[hi].days[di];
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-wo-chk').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx);
+        wgtWorkouts[i].done = !wgtWorkouts[i].done;
+        renderWidgetCatalog();
+      }));
+      const notePinBtn = grid.querySelector('.wgt-note-pin');
+      if (notePinBtn) notePinBtn.addEventListener('click', () => {
+        wgtNotePinned = !wgtNotePinned;
+        renderWidgetCatalog();
+      });
+      const noteArea = grid.querySelector('#wgtNoteArea');
+      if (noteArea) noteArea.addEventListener('input', () => {
+        wgtNoteBody = noteArea.value;
+        const words = wgtNoteBody.trim() ? wgtNoteBody.trim().split(/\s+/).length : 0;
+        const st = document.getElementById('wgtNoteStats');
+        if (st) st.textContent = `${words} kelime`;
+      });
+      grid.querySelectorAll('.wgt-cal-day').forEach((b) => b.addEventListener('click', () => {
+        wgtCalSelectedDay = Number(b.dataset.day);
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-bill-chk').forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx);
+        wgtBills[i].paid = !wgtBills[i].paid;
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-tx-type').forEach((b) => b.addEventListener('click', () => {
+        wgtTxType = b.dataset.t;
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-tx-cat').forEach((b) => b.addEventListener('click', () => {
+        wgtTxCat = b.dataset.c;
+        renderWidgetCatalog();
+      }));
+      const txForm = grid.querySelector('.wgt-tx-form');
+      if (txForm) txForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amt = Number(txForm.amt.value);
+        const title = txForm.title.value.trim();
+        if (!amt || !title) return;
+        wgtTxRecent.unshift({ type: wgtTxType, title, amount: amt, cat: wgtTxCat });
+        renderWidgetCatalog();
+      });
+      grid.querySelectorAll('.wgt-carry-move').forEach((b) => b.addEventListener('click', () => {
+        const removed = wgtCarryover.splice(Number(b.dataset.idx), 1);
+        if (removed[0]) showToast('Bugüne taşındı: ' + removed[0].title);
+        renderWidgetCatalog();
+      }));
+      grid.querySelectorAll('.wgt-focus-preset').forEach((b) => b.addEventListener('click', () => {
+        clearInterval(wgtFocusInterval);
+        wgtFocusRunning = false;
+        wgtFocusMin = Number(b.dataset.m);
+        wgtFocusSec = wgtFocusMin * 60;
+        renderWidgetCatalog();
+      }));
+      const fToggle = grid.querySelector('.wgt-focus-toggle');
+      if (fToggle) fToggle.addEventListener('click', () => {
+        if (wgtFocusRunning) {
+          clearInterval(wgtFocusInterval);
+          wgtFocusRunning = false;
+          renderWidgetCatalog();
+        } else {
+          wgtFocusRunning = true;
+          renderWidgetCatalog();
+          clearInterval(wgtFocusInterval);
+          wgtFocusInterval = setInterval(() => {
+            if (wgtFocusSec > 0) {
+              wgtFocusSec--;
+              const disp = document.getElementById('wgtTimerDisplay');
+              if (disp) disp.textContent = formatClock(wgtFocusSec);
+            } else {
+              clearInterval(wgtFocusInterval);
+              wgtFocusRunning = false;
+              wgtFocusDoneCount++;
+              wgtFocusSec = wgtFocusMin * 60;
+              showToast('Odak oturumu tamamlandı!');
+              renderWidgetCatalog();
+            }
+          }, 1000);
+        }
+      });
+      const fReset = grid.querySelector('.wgt-focus-reset');
+      if (fReset) fReset.addEventListener('click', () => {
+        clearInterval(wgtFocusInterval);
+        wgtFocusRunning = false;
+        wgtFocusSec = wgtFocusMin * 60;
+        renderWidgetCatalog();
+      });
+    }
+
+    document.getElementById('toggleContractBtn').addEventListener('click', (e) => {
+      wgtShowContracts = !wgtShowContracts;
+      e.currentTarget.textContent = '🗄 Veri Sözleşmesi: ' + (wgtShowContracts ? 'Açık' : 'Kapalı');
+      e.currentTarget.className = 'btn-pill ' + (wgtShowContracts ? 'btn-dark' : 'btn-white');
+      renderWidgetCatalog();
+    });
+    document.querySelectorAll('.wgt-preset-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const p = btn.dataset.preset;
+      if (p === 'default') wgtState = JSON.parse(JSON.stringify(wgtDefaults));
+      if (p === 'compact4') wgtState.forEach((w) => { w.span = 4; w.density = 'compact'; });
+      if (p === 'half6') wgtState.forEach((w) => { w.span = 6; w.density = 'normal'; });
+      if (p === 'wide8') wgtState.forEach((w) => { w.span = 12; w.density = 'tall'; });
+      renderWidgetCatalog();
+    }));
+
+    renderWgtModuleFilters();
 
     // Initial render
     syncGlobalPct(62);

@@ -25,10 +25,10 @@ function PlannerShell() {
   }, [modules, activeTab])
 
   return (
-    <div className="min-h-screen bg-[#F4F2ED] text-[#1C1B19]">
+    <div className="min-h-screen overflow-x-hidden bg-[#F4F2ED] text-[#1C1B19]">
       <TopNav activeTab={activeTab} onChangeTab={setActiveTab} />
 
-      <main className="mx-auto max-w-[1360px] px-4 pb-12 pt-3 sm:px-6">
+      <main className="mx-auto max-w-[1360px] px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
         {activeTab === 'today' && <TodayView onNavigate={setActiveTab} />}
         {activeTab === 'work' && <WorkView />}
         {activeTab === 'calendar' && <CalendarView />}

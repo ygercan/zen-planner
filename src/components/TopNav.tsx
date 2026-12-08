@@ -101,7 +101,7 @@ export function TopNav({
 
   return (
     <header className="sticky top-0 z-30 bg-[#F4F2ED]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 md:flex-nowrap md:gap-3 md:py-3.5">
         {/* Sol: Profil & Yedek Menüsü */}
         <div className="relative flex-shrink-0" ref={menuRef}>
           <button
@@ -198,7 +198,7 @@ export function TopNav({
         </div>
 
         {/* Orta: Modül Hap Navigasyonu */}
-        <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full bg-white/85 p-1 shadow-xs ring-1 ring-black/[0.06]">
+        <nav className="no-scrollbar order-3 flex w-full items-center gap-1 overflow-x-auto rounded-full bg-white/85 p-1 shadow-xs ring-1 ring-black/[0.06] md:order-none md:w-auto">
           {modules
             .filter((m) => m.enabled)
             .map((tab) => {
@@ -252,7 +252,7 @@ export function TopNav({
           <button
             type="button"
             onClick={() => onChangeTab('today')}
-            className="hidden flex-shrink-0 items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1C1B19] shadow-xs ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2] sm:flex"
+            className="flex flex-shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1B19] shadow-xs ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2] sm:gap-2 sm:px-3.5"
             title="Günlük denge puanı"
           >
             <span

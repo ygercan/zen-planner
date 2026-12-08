@@ -1144,7 +1144,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-2 md:flex">
             {editMode && (
               <button
                 type="button"
