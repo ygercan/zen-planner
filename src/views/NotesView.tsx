@@ -378,7 +378,7 @@ export function NotesView() {
               value={activeNote.title}
               onChange={(e) => updateNote(activeNote.id, { title: e.target.value })}
               placeholder="Not başlığı..."
-              className="mb-4 w-full bg-transparent font-display text-3xl font-bold text-[#1C1B19] placeholder:text-[#B5B0A6] focus:outline-none"
+              className="mb-4 w-full bg-transparent font-display text-xl font-bold text-[#1C1B19] placeholder:text-[#B5B0A6] focus:outline-none sm:text-3xl"
             />
 
             <div className={`zen-editor flex-1 ${fontClass[activeNote.fontFamily ?? 'sans']}`}>

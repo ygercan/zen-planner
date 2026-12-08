@@ -26,7 +26,7 @@ export function TopNav({
   activeTab: TabId
   onChangeTab: (tab: TabId) => void
 }) {
-  const { state, metrics, modules, setThemeMode, exportJson, resetDemo, clearAllData } = usePlanner()
+  const { state, modules, setThemeMode, exportJson, resetDemo, clearAllData } = usePlanner()
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmClearMenu, setConfirmClearMenu] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -242,7 +242,7 @@ export function TopNav({
             })}
         </nav>
 
-        {/* Sağ: Ayarlar, Tema Geçişi & Günlük Denge Yüzdesi */}
+        {/* Sağ: Ayarlar & Tema Geçişi */}
         <div className="flex flex-shrink-0 items-center gap-2">
           <button
             type="button"
@@ -269,26 +269,6 @@ export function TopNav({
             {state.themeMode === 'system' && <Monitor className="h-4 w-4 text-[#7A7770]" />}
             {state.themeMode === 'light' && <Sun className="h-4 w-4 text-[#D49B4B]" />}
             {state.themeMode === 'dark' && <Moon className="h-4 w-4 text-[#9A8AC4]" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onChangeTab('today')}
-            className="flex flex-shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1B19] shadow-xs ring-1 ring-black/[0.06] transition hover:bg-[#ECE9E2] sm:gap-2 sm:px-3.5"
-            title="Günlük denge puanı"
-          >
-            <span
-              className="h-2 w-2 rounded-full transition-colors"
-              style={{
-                backgroundColor:
-                  metrics.dailyPct >= 75
-                    ? '#5B8A68'
-                    : metrics.dailyPct >= 45
-                      ? '#D49B4B'
-                      : '#D97E6A',
-              }}
-            />
-            <span>%{metrics.dailyPct}</span>
           </button>
         </div>
       </div>

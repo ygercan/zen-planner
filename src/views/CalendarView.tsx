@@ -135,8 +135,97 @@ export function CalendarView() {
         </form>
       </div>
 
-      {/* Aylık Takvim Izgarası */}
-      <div className="zen-card overflow-x-auto p-4 sm:p-5">
+      {/* Mobil Aylık Takvim (Sıfır Yatay Kaydırma) */}
+      <div className="zen-card p-4 md:hidden">
+        <div className="mb-2 grid grid-cols-7 gap-1 text-center">
+          {DAYS_SHORT.map((d) => (
+            <div key={d} className="py-1 text-[11px] font-semibold text-[#7A7770]">
+              {d.slice(0, 2)}
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 gap-1">
+          {Array.from({ length: offset }).map((_, i) => (
+            <div key={`m-empty-${i}`} className="h-10 rounded-xl" />
+          ))}
+
+          {Array.from({ length: daysInMonth }).map((_, idx) => {
+            const dayNum = idx + 1
+            const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`
+            const dayEvents = state.events.filter((ev) => ev.date === iso)
+            const isSelected = iso === selectedIso
+
+            return (
+              <button
+                key={`m-${iso}`}
+                type="button"
+                onClick={() => setSelectedIso(iso)}
+                className={`relative flex h-10 flex-col items-center justify-center rounded-xl text-xs font-semibold transition ${
+                  isSelected
+                    ? 'bg-[#1C1B19] text-white'
+                    : 'bg-[#FAF9F6] text-[#1C1B19] hover:bg-[#ECE9E2]'
+                }`}
+              >
+                <span>{dayNum}</span>
+                {dayEvents.length > 0 && (
+                  <span className="mt-0.5 flex items-center gap-0.5">
+                    {dayEvents.slice(0, 3).map((ev) => (
+                      <span
+                        key={ev.id}
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: catColor[ev.category] }}
+                      />
+                    ))}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="mt-4 border-t border-black/[0.06] pt-3">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-semibold text-[#1C1B19]">Seçili Gün: {selectedIso}</span>
+            <span className="text-[#7A7770]">
+              {state.events.filter((ev) => ev.date === selectedIso).length} etkinlik
+            </span>
+          </div>
+          {state.events.filter((ev) => ev.date === selectedIso).length === 0 ? (
+            <p className="text-xs text-[#7A7770]">Bu günde kayıtlı etkinlik yok.</p>
+          ) : (
+            <div className="space-y-2">
+              {state.events
+                .filter((ev) => ev.date === selectedIso)
+                .map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="flex items-center justify-between rounded-xl bg-[#F7F5F0] px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="h-2 w-2 flex-shrink-0 rounded-full"
+                        style={{ backgroundColor: catColor[ev.category] }}
+                      />
+                      <span className="truncate font-medium text-[#1C1B19]">{ev.title}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteEvent(ev.id)}
+                      className="text-[#9A968E] hover:text-[#D97E6A]"
+                      aria-label="Etkinliği sil"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Masaüstü Aylık Takvim Izgarası */}
+      <div className="zen-card hidden overflow-x-auto p-4 sm:p-5 md:block">
         <div className="min-w-[540px]">
           <div className="mb-2 grid grid-cols-7 gap-2 text-center">
             {DAYS_SHORT.map((d) => (

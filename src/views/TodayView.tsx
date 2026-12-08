@@ -15,7 +15,6 @@ import {
   X,
 } from 'lucide-react'
 import { ZenWidgetGrid } from '../components/ZenWidgetGrid'
-import { ProgressRing } from '../components/ProgressRing'
 import { ZenStones } from '../components/ZenStones'
 import { usePlanner } from '../store/PlannerContext'
 import {
@@ -42,7 +41,6 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const {
     state,
     metrics,
-    dayMetrics,
     currentDayLog,
     selectedDateIso,
     weekDays,
@@ -156,8 +154,6 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     { id: 'mid', label: 'Orta' },
     { id: 'high', label: 'Yüksek' },
   ]
-
-  const dayRingValues = dayMetrics.map((m) => m.dailyPct)
   const visibleCards = todayLayout.filter((c) => c.visible)
   const hiddenCards = todayLayout.filter((c) => !c.visible)
 
@@ -453,7 +449,10 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           draft: workDraft,
           setDraft: setWorkDraft,
           onAdd: handleAddWork,
-          placeholder: '+ İş görevi ekle...',
+          placeholder:
+            selectedDay.iso !== todayIso
+              ? `+ ${selectedDay.short} için iş ekle...`
+              : '+ İş görevi ekle...',
           navigateTab: 'work',
         })
 
@@ -466,7 +465,10 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           draft: privateDraft,
           setDraft: setPrivateDraft,
           onAdd: handleAddPrivate,
-          placeholder: '+ Kişisel görev ekle...',
+          placeholder:
+            selectedDay.iso !== todayIso
+              ? `+ ${selectedDay.short} için kişisel ekle...`
+              : '+ Kişisel görev ekle...',
         })
 
       case 'selfcare': {
@@ -1221,42 +1223,40 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           </div>
         )}
 
-        <div className="no-scrollbar overflow-x-auto pb-1">
-          <div className="grid min-w-[440px] grid-cols-7 gap-2.5">
-            {weekDays.map((day, idx) => {
-              const active = day.iso === selectedDateIso
-              const isToday = day.iso === todayIso
-              const pct = dayRingValues[idx]
-              return (
-                <button
-                  key={day.iso}
-                  type="button"
-                  onClick={() => setSelectedDateIso(day.iso)}
-                  className={`relative flex flex-col items-center justify-between gap-2 rounded-2xl px-2 py-3 transition-all ${
-                    active
-                      ? 'bg-[#1C1B19] text-white shadow-sm'
-                      : 'bg-white text-[#1C1B19] ring-1 ring-black/[0.06] hover:bg-[#FAF9F6]'
-                  }`}
-                >
-                  {isToday && (
-                    <span
-                      className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#5B8A68]"
-                      title="Bugün"
-                    />
-                  )}
-                  <div className="text-center">
-                    <div className={`text-xs font-semibold ${active ? 'text-white' : 'text-[#1C1B19]'}`}>
-                      {day.short}
-                    </div>
-                    <div className={`text-[11px] ${active ? 'text-white/65' : 'text-[#7A7770]'}`}>
-                      {day.dateLabel}
-                    </div>
-                  </div>
-                  <ProgressRing percentage={pct} size={28} strokeWidth={2.8} inverted={active} />
-                </button>
-              )
-            })}
-          </div>
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
+          {weekDays.map((day) => {
+            const active = day.iso === selectedDateIso
+            const isToday = day.iso === todayIso
+            const dayNumber = day.iso.slice(8).replace(/^0/, '')
+            return (
+              <button
+                key={day.iso}
+                type="button"
+                onClick={() => setSelectedDateIso(day.iso)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2.5 transition-all sm:gap-1 sm:px-2 sm:py-3 ${
+                  active
+                    ? 'bg-[#1C1B19] text-white shadow-sm'
+                    : 'bg-white text-[#1C1B19] ring-1 ring-black/[0.06] hover:bg-[#FAF9F6]'
+                }`}
+              >
+                {isToday && (
+                  <span
+                    className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#5B8A68] sm:right-2 sm:top-2"
+                    title="Bugün"
+                  />
+                )}
+                <div className={`text-[11px] font-semibold sm:text-xs ${active ? 'text-white' : 'text-[#1C1B19]'}`}>
+                  {day.short}
+                </div>
+                <div className={`text-[11px] sm:hidden ${active ? 'text-white/75' : 'text-[#7A7770]'}`}>
+                  {dayNumber}
+                </div>
+                <div className={`hidden text-[11px] sm:block ${active ? 'text-white/65' : 'text-[#7A7770]'}`}>
+                  {day.dateLabel}
+                </div>
+              </button>
+            )
+          })}
         </div>
       </section>
 
