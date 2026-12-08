@@ -10,10 +10,7 @@ interface BentoSectionProps {
   canMovePrev: boolean
   canMoveNext: boolean
   canHide: boolean
-  onDragStart: (id: BentoCardId) => void
-  onDragOver: (e: React.DragEvent, id: BentoCardId) => void
-  onDrop: (id: BentoCardId) => void
-  onDragEnd: () => void
+  onPointerDragStart: (id: BentoCardId, e: React.PointerEvent) => void
   onMove: (id: BentoCardId, dir: 'prev' | 'next') => void
   onUpdate: (
     id: BentoCardId,
@@ -50,36 +47,14 @@ export function BentoSection({
   canMovePrev,
   canMoveNext,
   canHide,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
+  onPointerDragStart,
   onMove,
   onUpdate,
   children,
 }: BentoSectionProps) {
   return (
     <div
-      draggable={editMode}
-      onDragStart={
-        editMode
-          ? (e) => {
-              e.dataTransfer.effectAllowed = 'move'
-              e.dataTransfer.setData('text/plain', config.id)
-              onDragStart(config.id)
-            }
-          : undefined
-      }
-      onDragOver={editMode ? (e) => onDragOver(e, config.id) : undefined}
-      onDrop={
-        editMode
-          ? (e) => {
-              e.preventDefault()
-              onDrop(config.id)
-            }
-          : undefined
-      }
-      onDragEnd={editMode ? onDragEnd : undefined}
+      data-bento-id={config.id}
       className={`${SPAN_CLASS[config.colSpan]} relative flex flex-col transition-all duration-200 ${
         editMode ? 'rounded-3xl border border-dashed border-black/15 p-1.5 bg-black/[0.015]' : ''
       } ${isDragging ? 'opacity-45 scale-[0.985]' : ''} ${
@@ -87,8 +62,16 @@ export function BentoSection({
       }`}
     >
       {editMode && (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 rounded-2xl bg-[#F4F2ED] px-2.5 py-1.5 text-[11px] ring-1 ring-black/[0.06]">
-          <div className="flex items-center gap-1 cursor-grab active:cursor-grabbing text-[#1C1B19]">
+        <div
+          onPointerDown={(e) => {
+            if (e.button !== 0) return
+            if ((e.target as HTMLElement).closest('button')) return
+            onPointerDragStart(config.id, e)
+          }}
+          title="Tut ve sürükle"
+          className="mb-2 flex flex-wrap items-center justify-between gap-1.5 rounded-2xl bg-[#F4F2ED] px-2.5 py-1.5 text-[11px] ring-1 ring-black/[0.06] select-none touch-none cursor-grab active:cursor-grabbing"
+        >
+          <div className="flex items-center gap-1 text-[#1C1B19]">
             <GripVertical className="h-3.5 w-3.5 text-[#7A7770]" />
             <span className="font-medium">{config.label}</span>
           </div>

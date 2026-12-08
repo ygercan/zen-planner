@@ -1,9 +1,10 @@
-import React, { FormEvent, useState } from 'react'
+import React, { FormEvent, useEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronLeft,
   ChevronRight,
   Droplets,
+  GripVertical,
   LayoutGrid,
   Minus,
   Pencil,
@@ -75,6 +76,8 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const [editMode, setEditMode] = useState(false)
   const [draggingId, setDraggingId] = useState<BentoCardId | null>(null)
   const [dragOverId, setDragOverId] = useState<BentoCardId | null>(null)
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null)
+  const dragOverRef = useRef<BentoCardId | null>(null)
 
   // Satır içi düzenleme state'leri
   const [editTaskId, setEditTaskId] = useState<string | null>(null)
@@ -146,29 +149,60 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     setEditTrackerId(null)
   }
 
-  const handleDragStart = (id: BentoCardId) => {
-    setDraggingId(id)
-  }
-
-  const handleDragOver = (e: React.DragEvent, id: BentoCardId) => {
+  const handlePointerDragStart = (id: BentoCardId, e: React.PointerEvent) => {
+    if (e.button !== 0) return
     e.preventDefault()
-    if (draggingId && draggingId !== id && dragOverId !== id) {
-      setDragOverId(id)
-    }
+    setDraggingId(id)
+    setDragOverId(null)
+    dragOverRef.current = null
+    setDragPos({ x: e.clientX, y: e.clientY })
   }
 
-  const handleDrop = (targetId: BentoCardId) => {
-    if (draggingId && draggingId !== targetId) {
-      reorderTodayCards(draggingId, targetId)
-    }
-    setDraggingId(null)
-    setDragOverId(null)
-  }
+  useEffect(() => {
+    if (!draggingId) return
 
-  const handleDragEnd = () => {
-    setDraggingId(null)
-    setDragOverId(null)
-  }
+    document.body.style.cursor = 'grabbing'
+    document.body.style.userSelect = 'none'
+
+    const handleMove = (e: PointerEvent) => {
+      setDragPos({ x: e.clientX, y: e.clientY })
+      const els = document.elementsFromPoint(e.clientX, e.clientY)
+      let hitId: BentoCardId | null = null
+      for (const el of els) {
+        const slot = (el as HTMLElement).closest?.('[data-bento-id]')
+        if (slot) {
+          hitId = slot.getAttribute('data-bento-id') as BentoCardId
+          break
+        }
+      }
+      const nextOver = hitId && hitId !== draggingId ? hitId : null
+      dragOverRef.current = nextOver
+      setDragOverId(nextOver)
+    }
+
+    const handleUp = () => {
+      const targetId = dragOverRef.current
+      if (targetId && targetId !== draggingId) {
+        reorderTodayCards(draggingId, targetId)
+      }
+      dragOverRef.current = null
+      setDraggingId(null)
+      setDragOverId(null)
+      setDragPos(null)
+    }
+
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleUp)
+
+    return () => {
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleUp)
+    }
+  }, [draggingId, reorderTodayCards])
 
   const moodOptions: { id: MoodLevel; label: string }[] = [
     { id: 'low', label: 'Düşük' },
@@ -1262,10 +1296,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             canMovePrev={idx > 0}
             canMoveNext={idx < visibleCards.length - 1}
             canHide={visibleCards.length > 1}
-            onDragStart={handleDragStart}
-            onDragOver={handleDragOver}
-            onDrop={handleDrop}
-            onDragEnd={handleDragEnd}
+            onPointerDragStart={handlePointerDragStart}
             onMove={moveTodayCard}
             onUpdate={updateTodayCard}
           >
@@ -1273,6 +1304,16 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           </BentoSection>
         ))}
       </section>
+
+      {draggingId && dragPos && (
+        <div
+          className="pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-full bg-[#1C1B19] px-3 py-1.5 text-xs font-medium text-white shadow-lg"
+          style={{ left: dragPos.x + 14, top: dragPos.y + 14 }}
+        >
+          <GripVertical className="h-3.5 w-3.5 opacity-75" />
+          <span>{todayLayout.find((c) => c.id === draggingId)?.label}</span>
+        </div>
+      )}
     </div>
   )
 }

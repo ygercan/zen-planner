@@ -59,11 +59,14 @@ Tüm modüllerde tam **Ekle / Düzenle / Sil (CRUD)** ve satır içi düzenleme 
 | **`v0.5.0`** | **Faz 1:** Gerçek zamanlı tarih motoru + bugüne otomatik geçiş, TipTap zengin Notlar editörü, Finans aylık gelir/gider + özel A4 PDF raporu |
 | **`v0.5.1`** | Finans & Takvim’de `● Bu ay` rozeti vs `Bu aya dön` buton ayrımı, tasarım referansı `ref-02` eklendi |
 | **`v0.6.0`** | **Faz 2:** `Bugün` ekranı **12 sütunlu Sürüklenebilir & Boyutlandırılabilir Modüler Bento Grid** motoru (`BentoSection.tsx`), normal modda sıfır görsel gürültü, **Düzeni Özelleştir** modu (sürükle-bırak + sıra okları, `1/3`–`Tam` genişlik, `K / N / G` yoğunluk, gizle/geri getir, yeni modüler **Finans Özeti** kartı ve `localStorage` kalıcılığı) |
+| **`v0.6.1`** | Tauri v2 (`dragDropEnabled: false`) uyumlu Pointer Event tabanlı Bento sürükle-bırak düzeltmesi + bağımsız **Geliştirici Bileşen Havuzu** (`docs/ui-kit.html`) |
 
 ---
 
 ## 5. Tasarım Referansları
 Görsel referanslar [docs/refs/README.md](./refs/README.md) altında tutulur (`ref-01` koyu nokta-ızgaralı buzlu cam yüzey, `ref-02` açık tonlu katmanlı yüzen kartlar).
+
+* **Geliştirici Bileşen Havuzu (UI Kit):** Tüm kart, boyut/yoğunluk, buton, ok, seçim kutusu ve gösterge bileşenlerini canlı test etmek için [docs/ui-kit.html](./ui-kit.html) dosyasını tarayıcıda açabilirsiniz.
 
 ---
 
