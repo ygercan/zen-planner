@@ -3,8 +3,7 @@ import { createSeedData, DEFAULT_MODULES, DEFAULT_TODAY_LAYOUT, seedData } from 
 import {
   BentoCardConfig,
   BentoCardId,
-  BentoColSpan,
-  BentoDensity,
+  BentoCompactorMode,
   BillItem,
   CalendarEvent,
   DayLog,
@@ -111,11 +110,14 @@ interface PlannerContextValue {
   toggleModuleEnabled: (id: TabId) => void
   moveModule: (id: TabId, direction: 'up' | 'down') => void
   todayLayout: BentoCardConfig[]
-  reorderTodayCards: (sourceId: BentoCardId, targetId: BentoCardId) => void
-  moveTodayCard: (id: BentoCardId, direction: 'prev' | 'next') => void
+  todayCompactor: BentoCompactorMode
+  setTodayCompactor: (mode: BentoCompactorMode) => void
+  syncTodayLayout: (
+    items: ReadonlyArray<{ i: string; x: number; y: number; w: number; h: number }>,
+  ) => void
   updateTodayCard: (
     id: BentoCardId,
-    patch: Partial<Pick<BentoCardConfig, 'colSpan' | 'density' | 'visible'>>,
+    patch: Partial<Pick<BentoCardConfig, 'x' | 'y' | 'w' | 'h' | 'visible'>>,
   ) => void
   resetTodayLayout: () => void
   setGoals: (waterGoal: number, weeklyWorkoutGoal: number) => void
@@ -158,6 +160,7 @@ function loadInitialState(): PlannerState {
     // Ensure modules list is normalized & includes all known modules
     merged.modules = normalizeModules(merged.modules)
     merged.todayLayout = normalizeTodayLayout(merged.todayLayout)
+    merged.todayCompactor = parsed.todayCompactor === 'vertical' ? 'vertical' : 'free'
 
     return merged
   } catch {
@@ -186,8 +189,12 @@ function normalizeModules(list?: ModuleConfig[]): ModuleConfig[] {
   return result
 }
 
-const VALID_SPANS = new Set<BentoColSpan>([4, 6, 8, 12])
-const VALID_DENSITIES = new Set<BentoDensity>(['compact', 'normal', 'tall'])
+function clampInt(val: unknown, fallback: number, min: number, max?: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback
+  const rounded = Math.round(val)
+  const clampedMin = Math.max(min, rounded)
+  return max !== undefined ? Math.min(max, clampedMin) : clampedMin
+}
 
 function normalizeTodayLayout(list?: BentoCardConfig[]): BentoCardConfig[] {
   if (!Array.isArray(list) || list.length === 0) return DEFAULT_TODAY_LAYOUT
@@ -198,11 +205,21 @@ function normalizeTodayLayout(list?: BentoCardConfig[]): BentoCardConfig[] {
     const def = byId.get(item.id)
     if (def && !seen.has(item.id)) {
       seen.add(item.id)
+      const minW = def.minW ?? 3
+      const minH = def.minH ?? 4
+      const w = clampInt(item.w, def.w, minW, 12)
+      const h = clampInt(item.h, def.h, minH)
+      const x = clampInt(item.x, def.x, 0, Math.max(0, 12 - w))
+      const y = clampInt(item.y, def.y, 0)
       result.push({
         id: def.id,
         label: def.label,
-        colSpan: VALID_SPANS.has(item.colSpan) ? item.colSpan : def.colSpan,
-        density: VALID_DENSITIES.has(item.density) ? item.density : def.density,
+        x,
+        y,
+        w,
+        h,
+        minW,
+        minH,
         visible: typeof item.visible === 'boolean' ? item.visible : def.visible,
       })
     }
@@ -811,34 +828,35 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       }),
 
     todayLayout: normalizeTodayLayout(state.todayLayout),
+    todayCompactor: state.todayCompactor === 'vertical' ? 'vertical' : 'free',
 
-    reorderTodayCards: (sourceId, targetId) =>
-      setState((prev) => {
-        if (sourceId === targetId) return prev
-        const list = [...normalizeTodayLayout(prev.todayLayout)]
-        const fromIdx = list.findIndex((c) => c.id === sourceId)
-        const toIdx = list.findIndex((c) => c.id === targetId)
-        if (fromIdx === -1 || toIdx === -1) return prev
-        const [moved] = list.splice(fromIdx, 1)
-        list.splice(toIdx, 0, moved)
-        return { ...prev, todayLayout: list }
-      }),
+    setTodayCompactor: (mode) =>
+      setState((prev) => ({
+        ...prev,
+        todayCompactor: mode,
+      })),
 
-    moveTodayCard: (id, direction) =>
+    syncTodayLayout: (items) =>
       setState((prev) => {
-        const list = [...normalizeTodayLayout(prev.todayLayout)]
-        const idx = list.findIndex((c) => c.id === id)
-        if (idx === -1) return prev
-        const step = direction === 'prev' ? -1 : 1
-        let targetIdx = idx + step
-        while (targetIdx >= 0 && targetIdx < list.length && !list[targetIdx].visible) {
-          targetIdx += step
-        }
-        if (targetIdx < 0 || targetIdx >= list.length) return prev
-        const temp = list[idx]
-        list[idx] = list[targetIdx]
-        list[targetIdx] = temp
-        return { ...prev, todayLayout: list }
+        const list = normalizeTodayLayout(prev.todayLayout)
+        const byKey = new Map(items.map((it) => [it.i, it]))
+        let changed = false
+        const nextList = list.map((card) => {
+          const hit = byKey.get(card.id)
+          if (!hit) return card
+          const minW = card.minW ?? 3
+          const minH = card.minH ?? 4
+          const w = clampInt(hit.w, card.w, minW, 12)
+          const h = clampInt(hit.h, card.h, minH)
+          const x = clampInt(hit.x, card.x, 0, Math.max(0, 12 - w))
+          const y = clampInt(hit.y, card.y, 0)
+          if (x === card.x && y === card.y && w === card.w && h === card.h) {
+            return card
+          }
+          changed = true
+          return { ...card, x, y, w, h }
+        })
+        return changed ? { ...prev, todayLayout: nextList } : prev
       }),
 
     updateTodayCard: (id, patch) =>

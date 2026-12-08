@@ -2,14 +2,14 @@ import { BentoCardConfig, ModuleConfig, PlannerState } from '../types/planner'
 import { addDays, getDayOfWeekIndex, getMonthKey, getTodayIso, getWeekDays } from '../utils/date'
 
 export const DEFAULT_TODAY_LAYOUT: BentoCardConfig[] = [
-  { id: 'hero', label: 'Odak Özeti', colSpan: 12, density: 'normal', visible: true },
-  { id: 'work', label: 'İş', colSpan: 4, density: 'normal', visible: true },
-  { id: 'private', label: 'Özel', colSpan: 4, density: 'normal', visible: true },
-  { id: 'selfcare', label: 'Bakım', colSpan: 4, density: 'normal', visible: true },
-  { id: 'schedule', label: 'Günlük Program', colSpan: 4, density: 'normal', visible: true },
-  { id: 'trackers', label: 'Takipçiler', colSpan: 4, density: 'normal', visible: true },
-  { id: 'upcoming', label: 'Yaklaşanlar', colSpan: 4, density: 'normal', visible: true },
-  { id: 'finance', label: 'Finans Özeti', colSpan: 4, density: 'compact', visible: false },
+  { id: 'hero', label: 'Odak Özeti', x: 0, y: 0, w: 12, h: 6, minW: 4, minH: 4, visible: true },
+  { id: 'work', label: 'İş', x: 0, y: 6, w: 4, h: 8, minW: 3, minH: 5, visible: true },
+  { id: 'private', label: 'Özel', x: 4, y: 6, w: 4, h: 8, minW: 3, minH: 5, visible: true },
+  { id: 'selfcare', label: 'Bakım', x: 8, y: 6, w: 4, h: 8, minW: 3, minH: 5, visible: true },
+  { id: 'schedule', label: 'Günlük Program', x: 0, y: 14, w: 4, h: 9, minW: 3, minH: 5, visible: true },
+  { id: 'trackers', label: 'Takipçiler', x: 4, y: 14, w: 4, h: 9, minW: 3, minH: 6, visible: true },
+  { id: 'upcoming', label: 'Yaklaşanlar', x: 8, y: 14, w: 4, h: 9, minW: 3, minH: 5, visible: true },
+  { id: 'finance', label: 'Finans Özeti', x: 0, y: 23, w: 4, h: 7, minW: 3, minH: 4, visible: false },
 ]
 
 export const DEFAULT_MODULES: ModuleConfig[] = [
@@ -41,6 +41,7 @@ export function createSeedData(): PlannerState {
     themeMode: 'system',
     modules: DEFAULT_MODULES,
     todayLayout: DEFAULT_TODAY_LAYOUT,
+    todayCompactor: 'free',
     waterGlasses: 6,
     waterGoal: 8,
     mood: 'high',

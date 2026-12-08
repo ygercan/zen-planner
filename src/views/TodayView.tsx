@@ -1,10 +1,9 @@
-import React, { FormEvent, useEffect, useRef, useState } from 'react'
+import { FormEvent, useState } from 'react'
 import {
   Check,
   ChevronLeft,
   ChevronRight,
   Droplets,
-  GripVertical,
   LayoutGrid,
   Minus,
   Pencil,
@@ -15,11 +14,17 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
-import { BentoSection } from '../components/BentoSection'
+import { ZenWidgetGrid } from '../components/ZenWidgetGrid'
 import { ProgressRing } from '../components/ProgressRing'
 import { ZenStones } from '../components/ZenStones'
 import { usePlanner } from '../store/PlannerContext'
-import { BentoCardConfig, BentoCardId, MoodLevel, TabId, Task } from '../types/planner'
+import {
+  BentoCardId,
+  BentoDensity,
+  MoodLevel,
+  TabId,
+  Task,
+} from '../types/planner'
 import {
   formatMonthLabel,
   getDayOfWeekIndex,
@@ -60,8 +65,9 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     setMood,
     toggleRoutineStep,
     todayLayout,
-    reorderTodayCards,
-    moveTodayCard,
+    todayCompactor,
+    setTodayCompactor,
+    syncTodayLayout,
     updateTodayCard,
     resetTodayLayout,
   } = usePlanner()
@@ -74,10 +80,6 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
 
   // Bento düzenleme modu
   const [editMode, setEditMode] = useState(false)
-  const [draggingId, setDraggingId] = useState<BentoCardId | null>(null)
-  const [dragOverId, setDragOverId] = useState<BentoCardId | null>(null)
-  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null)
-  const dragOverRef = useRef<BentoCardId | null>(null)
 
   // Satır içi düzenleme state'leri
   const [editTaskId, setEditTaskId] = useState<string | null>(null)
@@ -149,61 +151,6 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     setEditTrackerId(null)
   }
 
-  const handlePointerDragStart = (id: BentoCardId, e: React.PointerEvent) => {
-    if (e.button !== 0) return
-    e.preventDefault()
-    setDraggingId(id)
-    setDragOverId(null)
-    dragOverRef.current = null
-    setDragPos({ x: e.clientX, y: e.clientY })
-  }
-
-  useEffect(() => {
-    if (!draggingId) return
-
-    document.body.style.cursor = 'grabbing'
-    document.body.style.userSelect = 'none'
-
-    const handleMove = (e: PointerEvent) => {
-      setDragPos({ x: e.clientX, y: e.clientY })
-      const els = document.elementsFromPoint(e.clientX, e.clientY)
-      let hitId: BentoCardId | null = null
-      for (const el of els) {
-        const slot = (el as HTMLElement).closest?.('[data-bento-id]')
-        if (slot) {
-          hitId = slot.getAttribute('data-bento-id') as BentoCardId
-          break
-        }
-      }
-      const nextOver = hitId && hitId !== draggingId ? hitId : null
-      dragOverRef.current = nextOver
-      setDragOverId(nextOver)
-    }
-
-    const handleUp = () => {
-      const targetId = dragOverRef.current
-      if (targetId && targetId !== draggingId) {
-        reorderTodayCards(draggingId, targetId)
-      }
-      dragOverRef.current = null
-      setDraggingId(null)
-      setDragOverId(null)
-      setDragPos(null)
-    }
-
-    window.addEventListener('pointermove', handleMove)
-    window.addEventListener('pointerup', handleUp)
-    window.addEventListener('pointercancel', handleUp)
-
-    return () => {
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-      window.removeEventListener('pointermove', handleMove)
-      window.removeEventListener('pointerup', handleUp)
-      window.removeEventListener('pointercancel', handleUp)
-    }
-  }, [draggingId, reorderTodayCards])
-
   const moodOptions: { id: MoodLevel; label: string }[] = [
     { id: 'low', label: 'Düşük' },
     { id: 'mid', label: 'Orta' },
@@ -214,11 +161,12 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
   const visibleCards = todayLayout.filter((c) => c.visible)
   const hiddenCards = todayLayout.filter((c) => !c.visible)
 
-  const densityPad = (density: BentoCardConfig['density']) =>
+  const densityPad = (density: BentoDensity) =>
     density === 'compact' ? 'p-4' : density === 'tall' ? 'p-6' : 'p-5'
 
   const renderTaskCard = (
-    cfg: BentoCardConfig,
+    density: BentoDensity,
+    isWide: boolean,
     opts: {
       title: string
       accentColor: string
@@ -231,17 +179,16 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       navigateTab?: TabId
     },
   ) => {
-    const isCompact = cfg.density === 'compact'
-    const isTall = cfg.density === 'tall'
-    const isWide = cfg.colSpan >= 8
+    const isCompact = density === 'compact'
+    const isTall = density === 'tall'
     const displayedTasks = isCompact ? opts.tasks.slice(0, 4) : opts.tasks
     const hiddenOverflow = isCompact ? Math.max(0, opts.tasks.length - displayedTasks.length) : 0
     const doneCount = opts.tasks.filter((t) => t.done).length
 
     return (
-      <div className={`zen-card flex flex-col justify-between ${densityPad(cfg.density)}`}>
-        <div>
-          <div className={`${isCompact ? 'mb-2' : 'mb-3'} flex items-center justify-between`}>
+      <div className={`zen-card flex h-full flex-col justify-between overflow-hidden ${densityPad(density)}`}>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className={`${isCompact ? 'mb-2' : 'mb-3'} flex flex-shrink-0 items-center justify-between`}>
             {opts.navigateTab ? (
               <button
                 type="button"
@@ -263,24 +210,25 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
             </div>
           </div>
 
-          <div className={`${isCompact ? 'mb-3' : 'mb-4'} h-1.5 w-full overflow-hidden rounded-full bg-[#ECE9E2]`}>
+          <div className={`${isCompact ? 'mb-3' : 'mb-4'} h-1.5 w-full flex-shrink-0 overflow-hidden rounded-full bg-[#ECE9E2]`}>
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{ width: `${opts.pct}%`, backgroundColor: opts.accentColor }}
             />
           </div>
 
-          <ul
-            className={
-              isWide
-                ? `grid grid-cols-1 gap-x-5 ${isCompact ? 'gap-y-1.5' : 'gap-y-2.5'} sm:grid-cols-2`
-                : isCompact
-                  ? 'space-y-1.5'
-                  : isTall
-                    ? 'space-y-3'
-                    : 'space-y-2.5'
-            }
-          >
+          <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+            <ul
+              className={
+                isWide
+                  ? `grid grid-cols-1 gap-x-5 ${isCompact ? 'gap-y-1.5' : 'gap-y-2.5'} sm:grid-cols-2`
+                  : isCompact
+                    ? 'space-y-1.5'
+                    : isTall
+                      ? 'space-y-3'
+                      : 'space-y-2.5'
+              }
+            >
             {displayedTasks.map((task) =>
               editTaskId === task.id ? (
                 <li key={task.id}>
@@ -357,14 +305,14 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                 </li>
               ),
             )}
-          </ul>
-
-          {hiddenOverflow > 0 && (
-            <div className="mt-2 text-[11px] font-medium text-[#7A7770]">+{hiddenOverflow} görev daha</div>
-          )}
+            </ul>
+            {hiddenOverflow > 0 && (
+              <div className="mt-2 text-[11px] font-medium text-[#7A7770]">+{hiddenOverflow} görev daha</div>
+            )}
+          </div>
         </div>
 
-        <form onSubmit={opts.onAdd} className="mt-4 flex gap-2 border-t border-black/[0.05] pt-3">
+        <form onSubmit={opts.onAdd} className="mt-4 flex flex-shrink-0 gap-2 border-t border-black/[0.05] pt-3">
           <input
             type="text"
             value={opts.draft}
@@ -377,12 +325,15 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
     )
   }
 
-  const renderBentoCard = (cfg: BentoCardConfig) => {
-    const isCompact = cfg.density === 'compact'
-    const isTall = cfg.density === 'tall'
-    const isWide = cfg.colSpan >= 8
+  const renderBentoCard = (
+    id: BentoCardId,
+    density: BentoDensity,
+    isWide: boolean,
+  ) => {
+    const isCompact = density === 'compact'
+    const isTall = density === 'tall'
 
-    switch (cfg.id) {
+    switch (id) {
       case 'hero': {
         const dayTasks = [...workTasks, ...privateTasks]
         const doneDayTasks = dayTasks.filter((t) => t.done).length
@@ -392,7 +343,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
 
         return (
           <section
-            className={`zen-card ${
+            className={`zen-card flex h-full flex-col justify-between overflow-hidden ${
               isCompact ? 'px-5 py-4' : isTall ? 'px-6 py-7 sm:px-8 sm:py-8' : 'px-6 py-6 sm:px-8 sm:py-7'
             }`}
           >
@@ -420,7 +371,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
                 <p className="text-sm text-[#7A7770]">{selectedDay.dateLabel} · Odak ve denge günü</p>
               </div>
 
-              {!(cfg.colSpan === 4 && isCompact) && (
+              {!(!isWide && isCompact) && (
                 <div className="flex justify-center">
                   <ZenStones percentage={metrics.dailyPct} />
                 </div>
@@ -494,7 +445,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
       }
 
       case 'work':
-        return renderTaskCard(cfg, {
+        return renderTaskCard(density, isWide, {
           title: 'İş',
           accentColor: '#5B8A68',
           pct: metrics.workPct,
@@ -507,7 +458,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         })
 
       case 'private':
-        return renderTaskCard(cfg, {
+        return renderTaskCard(density, isWide, {
           title: 'Özel',
           accentColor: '#D97E6A',
           pct: metrics.privatePct,
@@ -522,9 +473,9 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         const limit = isCompact ? 3 : isTall ? 8 : 4
         const preview = state.routineSteps.slice(0, limit)
         return (
-          <div className={`zen-card flex flex-col justify-between ${densityPad(cfg.density)}`}>
-            <div>
-              <div className={`${isCompact ? 'mb-2' : 'mb-3'} flex items-center justify-between`}>
+          <div className={`zen-card flex h-full flex-col justify-between overflow-hidden ${densityPad(density)}`}>
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className={`${isCompact ? 'mb-2' : 'mb-3'} flex flex-shrink-0 items-center justify-between`}>
                 <button
                   type="button"
                   onClick={() => onNavigate('selfcare')}
@@ -606,9 +557,9 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           currentDayLog.doneScheduleIds.includes(s.id),
         ).length
         return (
-          <div className={`zen-card flex flex-col justify-between ${densityPad(cfg.density)}`}>
-            <div>
-              <div className={`${isCompact ? 'mb-3' : 'mb-4'} flex items-center justify-between`}>
+          <div className={`zen-card flex h-full flex-col justify-between overflow-hidden ${densityPad(density)}`}>
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className={`${isCompact ? 'mb-3' : 'mb-4'} flex flex-shrink-0 items-center justify-between`}>
                 <h2 className="font-display text-base font-semibold text-[#1C1B19]">Günlük Program</h2>
                 <span className="text-xs text-[#7A7770]">
                   {doneSchedCount}/{state.schedule.length}
@@ -724,7 +675,7 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
               </ul>
             </div>
 
-            <form onSubmit={handleAddSchedule} className="mt-4 flex gap-2 border-t border-black/[0.05] pt-3">
+            <form onSubmit={handleAddSchedule} className="mt-4 flex flex-shrink-0 gap-2 border-t border-black/[0.05] pt-3">
               <input
                 type="time"
                 value={schedTime}
@@ -913,8 +864,8 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         )
 
         return (
-          <div className={`zen-card flex flex-col justify-between ${densityPad(cfg.density)}`}>
-            <div>
+          <div className={`zen-card flex h-full flex-col justify-between overflow-hidden ${densityPad(density)}`}>
+            <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
               <div className={`${isCompact ? 'mb-3' : 'mb-4'} flex items-center justify-between`}>
                 <h2 className="font-display text-base font-semibold text-[#1C1B19]">Takipçiler</h2>
                 {isTall && (
@@ -948,8 +899,8 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         const evLimit = isCompact ? 2 : isTall ? 6 : 4
         const visibleEvents = state.events.slice(0, evLimit)
         return (
-          <div className={`zen-card flex flex-col justify-between ${densityPad(cfg.density)}`}>
-            <div>
+          <div className={`zen-card flex h-full flex-col justify-between overflow-hidden ${densityPad(density)}`}>
+            <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
               <div className={`${isCompact ? 'mb-3' : 'mb-4'} flex items-center justify-between`}>
                 <h2 className="font-display text-base font-semibold text-[#1C1B19]">Yaklaşanlar</h2>
                 <button
@@ -1116,8 +1067,8 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         )
 
         return (
-          <div className={`zen-card flex flex-col justify-between ${densityPad(cfg.density)}`}>
-            <div>
+          <div className={`zen-card flex h-full flex-col justify-between overflow-hidden ${densityPad(density)}`}>
+            <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
               <div className={`${isCompact ? 'mb-2.5' : 'mb-3.5'} flex items-center justify-between`}>
                 <div className="flex items-center gap-2">
                   <Wallet className="h-4 w-4 text-[#5B8A68]" />
@@ -1219,13 +1170,38 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
           </div>
         </div>
 
-        {/* Gizli Kartları Geri Ekleme Şeridi (Sadece düzenleme modunda) */}
+        {/* Düzen Modu Araçları & Gizli Kartları Geri Ekleme */}
         {editMode && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FAF9F6] px-3.5 py-2.5 text-xs ring-1 ring-black/[0.06]">
-            <span className="text-[#7A7770]">
-              Kartları sürükleyip bırakabilir, genişlik (<strong className="text-[#1C1B19]">1/3 – Tam</strong>) ve
-              yükseklik (<strong className="text-[#1C1B19]">K / N / G</strong>) seçebilirsiniz.
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-[#FAF9F6] px-3.5 py-2.5 text-xs ring-1 ring-black/[0.06]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex rounded-xl bg-[#ECE9E2] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setTodayCompactor('free')}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                    todayCompactor === 'free'
+                      ? 'bg-[#1C1B19] text-white'
+                      : 'text-[#7A7770] hover:text-[#1C1B19]'
+                  }`}
+                >
+                  Serbest Yerleşim
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTodayCompactor('vertical')}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                    todayCompactor === 'vertical'
+                      ? 'bg-[#1C1B19] text-white'
+                      : 'text-[#7A7770] hover:text-[#1C1B19]'
+                  }`}
+                >
+                  Üste Yasla
+                </button>
+              </div>
+              <span className="text-[#7A7770]">
+                Başlıktan sürükleyerek taşıyın, sağ/alt kenardan boyutlandırın.
+              </span>
+            </div>
             {hiddenCards.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-medium text-[#7A7770]">Gizli kartlar:</span>
@@ -1284,36 +1260,16 @@ export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) 
         </div>
       </section>
 
-      {/* Modüler 12-Sütunlu Bento Grid */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {visibleCards.map((cfg, idx) => (
-          <BentoSection
-            key={cfg.id}
-            config={cfg}
-            editMode={editMode}
-            isDragging={draggingId === cfg.id}
-            isDragOver={dragOverId === cfg.id}
-            canMovePrev={idx > 0}
-            canMoveNext={idx < visibleCards.length - 1}
-            canHide={visibleCards.length > 1}
-            onPointerDragStart={handlePointerDragStart}
-            onMove={moveTodayCard}
-            onUpdate={updateTodayCard}
-          >
-            {renderBentoCard(cfg)}
-          </BentoSection>
-        ))}
-      </section>
-
-      {draggingId && dragPos && (
-        <div
-          className="pointer-events-none fixed z-50 flex items-center gap-1.5 rounded-full bg-[#1C1B19] px-3 py-1.5 text-xs font-medium text-white shadow-lg"
-          style={{ left: dragPos.x + 14, top: dragPos.y + 14 }}
-        >
-          <GripVertical className="h-3.5 w-3.5 opacity-75" />
-          <span>{todayLayout.find((c) => c.id === draggingId)?.label}</span>
-        </div>
-      )}
+      {/* Modüler 2D Serbest Bento / Widget Grid */}
+      <ZenWidgetGrid
+        items={visibleCards}
+        editMode={editMode}
+        compactorMode={todayCompactor}
+        canHide={visibleCards.length > 1}
+        onSyncLayout={syncTodayLayout}
+        onHideItem={(id) => updateTodayCard(id, { visible: false })}
+        renderItem={(item, density, isWide) => renderBentoCard(item.id, density, isWide)}
+      />
     </div>
   )
 }

@@ -140,13 +140,20 @@ export type BentoCardId =
 
 export type BentoColSpan = 4 | 6 | 8 | 12
 export type BentoDensity = 'compact' | 'normal' | 'tall'
+export type BentoCompactorMode = 'free' | 'vertical'
 
 export interface BentoCardConfig {
   id: BentoCardId
   label: string
-  colSpan: BentoColSpan
-  density: BentoDensity
+  x: number
+  y: number
+  w: number
+  h: number
+  minW?: number
+  minH?: number
   visible: boolean
+  colSpan?: BentoColSpan
+  density?: BentoDensity
 }
 
 export interface ModuleConfig {
@@ -188,4 +195,5 @@ export interface PlannerState {
   dayLogs?: Record<string, DayLog>
   modules?: ModuleConfig[]
   todayLayout?: BentoCardConfig[]
+  todayCompactor?: BentoCompactorMode
 }
