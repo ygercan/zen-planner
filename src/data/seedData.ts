@@ -1,5 +1,16 @@
-import { ModuleConfig, PlannerState } from '../types/planner'
+import { BentoCardConfig, ModuleConfig, PlannerState } from '../types/planner'
 import { addDays, getDayOfWeekIndex, getMonthKey, getTodayIso, getWeekDays } from '../utils/date'
+
+export const DEFAULT_TODAY_LAYOUT: BentoCardConfig[] = [
+  { id: 'hero', label: 'Odak Özeti', colSpan: 12, density: 'normal', visible: true },
+  { id: 'work', label: 'İş', colSpan: 4, density: 'normal', visible: true },
+  { id: 'private', label: 'Özel', colSpan: 4, density: 'normal', visible: true },
+  { id: 'selfcare', label: 'Bakım', colSpan: 4, density: 'normal', visible: true },
+  { id: 'schedule', label: 'Günlük Program', colSpan: 4, density: 'normal', visible: true },
+  { id: 'trackers', label: 'Takipçiler', colSpan: 4, density: 'normal', visible: true },
+  { id: 'upcoming', label: 'Yaklaşanlar', colSpan: 4, density: 'normal', visible: true },
+  { id: 'finance', label: 'Finans Özeti', colSpan: 4, density: 'compact', visible: false },
+]
 
 export const DEFAULT_MODULES: ModuleConfig[] = [
   { id: 'today', label: 'Bugün', enabled: true },
@@ -29,6 +40,7 @@ export function createSeedData(): PlannerState {
     selectedDayIndex: getDayOfWeekIndex(todayIso),
     themeMode: 'system',
     modules: DEFAULT_MODULES,
+    todayLayout: DEFAULT_TODAY_LAYOUT,
     waterGlasses: 6,
     waterGoal: 8,
     mood: 'high',

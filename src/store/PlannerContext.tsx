@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { createSeedData, DEFAULT_MODULES, seedData } from '../data/seedData'
+import { createSeedData, DEFAULT_MODULES, DEFAULT_TODAY_LAYOUT, seedData } from '../data/seedData'
 import {
+  BentoCardConfig,
+  BentoCardId,
+  BentoColSpan,
+  BentoDensity,
   BillItem,
   CalendarEvent,
   DayLog,
@@ -106,6 +110,14 @@ interface PlannerContextValue {
   modules: ModuleConfig[]
   toggleModuleEnabled: (id: TabId) => void
   moveModule: (id: TabId, direction: 'up' | 'down') => void
+  todayLayout: BentoCardConfig[]
+  reorderTodayCards: (sourceId: BentoCardId, targetId: BentoCardId) => void
+  moveTodayCard: (id: BentoCardId, direction: 'prev' | 'next') => void
+  updateTodayCard: (
+    id: BentoCardId,
+    patch: Partial<Pick<BentoCardConfig, 'colSpan' | 'density' | 'visible'>>,
+  ) => void
+  resetTodayLayout: () => void
   setGoals: (waterGoal: number, weeklyWorkoutGoal: number) => void
   exportJson: () => void
   importJson: (rawJson: string) => boolean
@@ -145,6 +157,7 @@ function loadInitialState(): PlannerState {
 
     // Ensure modules list is normalized & includes all known modules
     merged.modules = normalizeModules(merged.modules)
+    merged.todayLayout = normalizeTodayLayout(merged.todayLayout)
 
     return merged
   } catch {
@@ -169,6 +182,36 @@ function normalizeModules(list?: ModuleConfig[]): ModuleConfig[] {
   }
   if (!result.some((m) => m.enabled)) {
     result[0] = { ...result[0], enabled: true }
+  }
+  return result
+}
+
+const VALID_SPANS = new Set<BentoColSpan>([4, 6, 8, 12])
+const VALID_DENSITIES = new Set<BentoDensity>(['compact', 'normal', 'tall'])
+
+function normalizeTodayLayout(list?: BentoCardConfig[]): BentoCardConfig[] {
+  if (!Array.isArray(list) || list.length === 0) return DEFAULT_TODAY_LAYOUT
+  const byId = new Map(DEFAULT_TODAY_LAYOUT.map((c) => [c.id, c]))
+  const seen = new Set<BentoCardId>()
+  const result: BentoCardConfig[] = []
+  for (const item of list) {
+    const def = byId.get(item.id)
+    if (def && !seen.has(item.id)) {
+      seen.add(item.id)
+      result.push({
+        id: def.id,
+        label: def.label,
+        colSpan: VALID_SPANS.has(item.colSpan) ? item.colSpan : def.colSpan,
+        density: VALID_DENSITIES.has(item.density) ? item.density : def.density,
+        visible: typeof item.visible === 'boolean' ? item.visible : def.visible,
+      })
+    }
+  }
+  for (const def of DEFAULT_TODAY_LAYOUT) {
+    if (!seen.has(def.id)) result.push(def)
+  }
+  if (!result.some((c) => c.visible)) {
+    result[0] = { ...result[0], visible: true }
   }
   return result
 }
@@ -767,6 +810,57 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         return { ...prev, modules: list }
       }),
 
+    todayLayout: normalizeTodayLayout(state.todayLayout),
+
+    reorderTodayCards: (sourceId, targetId) =>
+      setState((prev) => {
+        if (sourceId === targetId) return prev
+        const list = [...normalizeTodayLayout(prev.todayLayout)]
+        const fromIdx = list.findIndex((c) => c.id === sourceId)
+        const toIdx = list.findIndex((c) => c.id === targetId)
+        if (fromIdx === -1 || toIdx === -1) return prev
+        const [moved] = list.splice(fromIdx, 1)
+        list.splice(toIdx, 0, moved)
+        return { ...prev, todayLayout: list }
+      }),
+
+    moveTodayCard: (id, direction) =>
+      setState((prev) => {
+        const list = [...normalizeTodayLayout(prev.todayLayout)]
+        const idx = list.findIndex((c) => c.id === id)
+        if (idx === -1) return prev
+        const step = direction === 'prev' ? -1 : 1
+        let targetIdx = idx + step
+        while (targetIdx >= 0 && targetIdx < list.length && !list[targetIdx].visible) {
+          targetIdx += step
+        }
+        if (targetIdx < 0 || targetIdx >= list.length) return prev
+        const temp = list[idx]
+        list[idx] = list[targetIdx]
+        list[targetIdx] = temp
+        return { ...prev, todayLayout: list }
+      }),
+
+    updateTodayCard: (id, patch) =>
+      setState((prev) => {
+        const list = normalizeTodayLayout(prev.todayLayout)
+        if (patch.visible === false) {
+          const visibleCount = list.filter((c) => c.visible).length
+          const target = list.find((c) => c.id === id)
+          if (target?.visible && visibleCount <= 1) return prev
+        }
+        return {
+          ...prev,
+          todayLayout: list.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        }
+      }),
+
+    resetTodayLayout: () =>
+      setState((prev) => ({
+        ...prev,
+        todayLayout: DEFAULT_TODAY_LAYOUT,
+      })),
+
     setGoals: (waterGoal, weeklyWorkoutGoal) =>
       setState((prev) => ({
         ...prev,
@@ -792,6 +886,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           ...seedData,
           ...parsed,
           modules: normalizeModules(parsed.modules),
+          todayLayout: normalizeTodayLayout(parsed.todayLayout),
         })
         return true
       } catch {

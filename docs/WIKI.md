@@ -58,6 +58,7 @@ Tüm modüllerde tam **Ekle / Düzenle / Sil (CRUD)** ve satır içi düzenleme 
 | **`v0.4.0` – `v0.4.1`** | Ayarlar penceresi (modül aç/kapa & sıralama, hedefler, JSON geri yükle), haftalık yemek planı kaldırıldı, tüm modüllerde satır içi CRUD, portal modal düzeltmesi |
 | **`v0.5.0`** | **Faz 1:** Gerçek zamanlı tarih motoru + bugüne otomatik geçiş, TipTap zengin Notlar editörü, Finans aylık gelir/gider + özel A4 PDF raporu |
 | **`v0.5.1`** | Finans & Takvim’de `● Bu ay` rozeti vs `Bu aya dön` buton ayrımı, tasarım referansı `ref-02` eklendi |
+| **`v0.6.0`** | **Faz 2:** `Bugün` ekranı **12 sütunlu Sürüklenebilir & Boyutlandırılabilir Modüler Bento Grid** motoru (`BentoSection.tsx`), normal modda sıfır görsel gürültü, **Düzeni Özelleştir** modu (sürükle-bırak + sıra okları, `1/3`–`Tam` genişlik, `K / N / G` yoğunluk, gizle/geri getir, yeni modüler **Finans Özeti** kartı ve `localStorage` kalıcılığı) |
 
 ---
 
@@ -67,6 +68,6 @@ Görsel referanslar [docs/refs/README.md](./refs/README.md) altında tutulur (`r
 ---
 
 ## 6. Yol Haritası
-* **Faz 2 (`v0.6.0`):** `Bugün` ve diğer ekranlar için **12 sütunlu Sürüklenebilir & Boyutlandırılabilir Bento Grid** + `@container` query tabanlı akıllı kart yoğunluğu (normal modda tutacaksız sakin görünüm, "Düzeni Özelleştir" modunda serbest yerleşim) + `ref-01`/`ref-02` yüzey dokuları.
+* **Faz 2 (`v0.6.0`):** `Bugün` için **12 sütunlu Sürüklenebilir & Boyutlandırılabilir Bento Grid** motoru tamamlandı (`v0.6.0`). Görsel tema/cam yüzey dokuları (`ref-01` / `ref-02`) referans koleksiyonu tamamlanınca ayrı bir görsel cila güncellemesine ertelendi.
 * **Faz 3 (`v0.7.0`):** **Supabase Auth + Offline-first Senkronizasyon** + **Cloudflare Pages Web/PWA** yayını (Windows, macOS, Web ve Mobil tek hesapta birleşir).
 * **Faz 4 (`v1.0.0`):** Tauri v2 Mobile (iOS / Android) + yerel hatırlatıcı bildirimler.

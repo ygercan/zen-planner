@@ -128,6 +128,27 @@ export interface BillItem {
 export type MoodLevel = 'low' | 'mid' | 'high'
 export type ThemeMode = 'system' | 'light' | 'dark'
 
+export type BentoCardId =
+  | 'hero'
+  | 'work'
+  | 'private'
+  | 'selfcare'
+  | 'schedule'
+  | 'trackers'
+  | 'upcoming'
+  | 'finance'
+
+export type BentoColSpan = 4 | 6 | 8 | 12
+export type BentoDensity = 'compact' | 'normal' | 'tall'
+
+export interface BentoCardConfig {
+  id: BentoCardId
+  label: string
+  colSpan: BentoColSpan
+  density: BentoDensity
+  visible: boolean
+}
+
 export interface ModuleConfig {
   id: TabId
   label: string
@@ -166,4 +187,5 @@ export interface PlannerState {
   themeMode: ThemeMode
   dayLogs?: Record<string, DayLog>
   modules?: ModuleConfig[]
+  todayLayout?: BentoCardConfig[]
 }
