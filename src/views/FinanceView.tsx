@@ -13,6 +13,7 @@ import {
 import { FinanceReportModal } from '../components/FinanceReportModal'
 import { usePlanner } from '../store/PlannerContext'
 import { ExpenseCategory, IncomeCategory } from '../types/planner'
+import { formatTry as formatTL, formatTryInput, parseTryInput, roundCurrency } from '../utils/currency'
 import { formatMonthLabel, getMonthKey, getTodayIso, shiftMonthKey } from '../utils/date'
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = ['Market', 'Yeme-İçme', 'Ulaşım', 'Kişisel', 'Faturalar']
@@ -24,10 +25,6 @@ const CAT_COLORS: Record<ExpenseCategory, string> = {
   Ulaşım: '#5E97B8',
   Kişisel: '#9A8AC4',
   Faturalar: '#D97E6A',
-}
-
-function formatTL(val: number): string {
-  return `₺${val.toLocaleString('tr-TR')}`
 }
 
 export function FinanceView() {
@@ -57,8 +54,8 @@ export function FinanceView() {
   const [incomeCategory, setIncomeCategory] = useState<IncomeCategory>('Maaş')
 
   const [editingBudget, setEditingBudget] = useState(false)
-  const [budgetDraft, setBudgetDraft] = useState(String(state.monthlyBudget))
-  const [incomeDraft, setIncomeDraft] = useState(String(state.monthlyIncome))
+  const [budgetDraft, setBudgetDraft] = useState(formatTryInput(state.monthlyBudget))
+  const [incomeDraft, setIncomeDraft] = useState(formatTryInput(state.monthlyIncome))
   const [reportOpen, setReportOpen] = useState(false)
 
   const [billName, setBillName] = useState('')
@@ -83,12 +80,12 @@ export function FinanceView() {
   const monthIncomes = (state.incomes ?? []).filter((i) => i.date.startsWith(selectedMonth))
 
   const factor = period === 'month' ? 1 : 0.25
-  const budget = Math.round(state.monthlyBudget * factor)
+  const budget = roundCurrency(state.monthlyBudget * factor)
 
   const expenseSum = monthExpenses.reduce((s, e) => s + e.amount, 0)
   const loggedIncomeSum = monthIncomes.reduce((s, i) => s + i.amount, 0)
   const effectiveIncome =
-    loggedIncomeSum > 0 ? Math.round(loggedIncomeSum * factor) : Math.round(state.monthlyIncome * factor)
+    loggedIncomeSum > 0 ? roundCurrency(loggedIncomeSum * factor) : roundCurrency(state.monthlyIncome * factor)
 
   const paidBillsSum = state.bills.filter((b) => b.paid).reduce((s, b) => s + b.amount, 0)
   const totalSpent = period === 'month' ? expenseSum + paidBillsSum : expenseSum
@@ -103,7 +100,7 @@ export function FinanceView() {
 
   const handleAddEntry = (e: FormEvent) => {
     e.preventDefault()
-    const num = Number(amount)
+    const num = parseTryInput(amount)
     if (!title.trim() || !num || num <= 0) return
     const date = defaultDateForSelectedMonth()
     if (entryType === 'expense') {
@@ -117,8 +114,8 @@ export function FinanceView() {
 
   const handleSaveBudget = (e: FormEvent) => {
     e.preventDefault()
-    const b = Number(budgetDraft)
-    const inc = Number(incomeDraft)
+    const b = parseTryInput(budgetDraft)
+    const inc = parseTryInput(incomeDraft)
     setFinanceTargets(
       Number.isFinite(b) ? b : state.monthlyBudget,
       Number.isFinite(inc) ? inc : state.monthlyIncome,
@@ -127,8 +124,8 @@ export function FinanceView() {
   }
 
   const openBudgetEditor = () => {
-    setBudgetDraft(String(state.monthlyBudget))
-    setIncomeDraft(String(state.monthlyIncome))
+    setBudgetDraft(formatTryInput(state.monthlyBudget))
+    setIncomeDraft(formatTryInput(state.monthlyIncome))
     setEditingBudget((v) => !v)
   }
 
@@ -220,8 +217,8 @@ export function FinanceView() {
               Aylık Hedef Bütçe (₺)
             </label>
             <input
-              type="number"
-              min={0}
+              type="text"
+              inputMode="decimal"
               value={budgetDraft}
               onChange={(e) => setBudgetDraft(e.target.value)}
               className="w-full rounded-xl bg-[#F4F2ED] px-3.5 py-2 text-sm font-semibold text-[#1C1B19] focus:outline-none focus:ring-1 focus:ring-[#1C1B19]/30"
@@ -232,8 +229,8 @@ export function FinanceView() {
               Varsayılan Aylık Gelir (₺)
             </label>
             <input
-              type="number"
-              min={0}
+              type="text"
+              inputMode="decimal"
               value={incomeDraft}
               onChange={(e) => setIncomeDraft(e.target.value)}
               className="w-full rounded-xl bg-[#F4F2ED] px-3.5 py-2 text-sm font-semibold text-[#1C1B19] focus:outline-none focus:ring-1 focus:ring-[#1C1B19]/30"
@@ -336,11 +333,11 @@ export function FinanceView() {
 
             <div className="grid grid-cols-3 gap-2">
               <input
-                type="number"
-                min={1}
+                type="text"
+                inputMode="decimal"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="₺0"
+                placeholder="₺0,00"
                 className="col-span-1 rounded-xl bg-[#F4F2ED] px-3 py-2 text-sm font-semibold text-[#1C1B19] focus:outline-none"
               />
               <input
@@ -436,7 +433,7 @@ export function FinanceView() {
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              const num = Number(billAmount)
+              const num = parseTryInput(billAmount)
               const day = Number(billDueDay) || 1
               if (!billName.trim() || !num || num <= 0) return
               addBill(billName, num, day)
@@ -453,8 +450,8 @@ export function FinanceView() {
               className="min-w-[110px] flex-1 rounded-xl bg-white px-2.5 py-1.5 text-xs text-[#1C1B19] focus:outline-none"
             />
             <input
-              type="number"
-              min={1}
+              type="text"
+              inputMode="decimal"
               value={billAmount}
               onChange={(e) => setBillAmount(e.target.value)}
               placeholder="₺"
@@ -485,7 +482,7 @@ export function FinanceView() {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault()
-                      const amt = Number(editBillAmount)
+                      const amt = parseTryInput(editBillAmount)
                       const day = Number(editBillDay) || 1
                       if (!editBillName.trim() || !amt || amt <= 0) return
                       updateBill(bill.id, { name: editBillName, amount: amt, dueDay: day })
@@ -502,8 +499,8 @@ export function FinanceView() {
                     />
                     <div className="flex items-center gap-1.5">
                       <input
-                        type="number"
-                        min={1}
+                        type="text"
+                        inputMode="decimal"
                         value={editBillAmount}
                         onChange={(e) => setEditBillAmount(e.target.value)}
                         className="w-24 rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
@@ -572,7 +569,7 @@ export function FinanceView() {
                       onClick={() => {
                         setEditBillId(bill.id)
                         setEditBillName(bill.name)
-                        setEditBillAmount(String(bill.amount))
+                        setEditBillAmount(formatTryInput(bill.amount))
                         setEditBillDay(String(bill.dueDay))
                       }}
                       className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"
@@ -614,7 +611,7 @@ export function FinanceView() {
                       <form
                         onSubmit={(e) => {
                           e.preventDefault()
-                          const amt = Number(editIncAmount)
+                          const amt = parseTryInput(editIncAmount)
                           if (!editIncTitle.trim() || !amt || amt <= 0) return
                           updateIncome(inc.id, {
                             title: editIncTitle,
@@ -634,8 +631,8 @@ export function FinanceView() {
                         />
                         <div className="flex items-center gap-1.5">
                           <input
-                            type="number"
-                            min={1}
+                            type="text"
+                            inputMode="decimal"
                             value={editIncAmount}
                             onChange={(e) => setEditIncAmount(e.target.value)}
                             className="w-20 rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
@@ -688,7 +685,7 @@ export function FinanceView() {
                           onClick={() => {
                             setEditIncomeId(inc.id)
                             setEditIncTitle(inc.title)
-                            setEditIncAmount(String(inc.amount))
+                            setEditIncAmount(formatTryInput(inc.amount))
                             setEditIncCat(inc.category)
                           }}
                           className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"
@@ -729,7 +726,7 @@ export function FinanceView() {
                       <form
                         onSubmit={(e) => {
                           e.preventDefault()
-                          const amt = Number(editExpAmount)
+                          const amt = parseTryInput(editExpAmount)
                           if (!editExpTitle.trim() || !amt || amt <= 0) return
                           updateExpense(ex.id, {
                             title: editExpTitle,
@@ -749,8 +746,8 @@ export function FinanceView() {
                         />
                         <div className="flex items-center gap-1.5">
                           <input
-                            type="number"
-                            min={1}
+                            type="text"
+                            inputMode="decimal"
                             value={editExpAmount}
                             onChange={(e) => setEditExpAmount(e.target.value)}
                             className="w-20 rounded-xl bg-white px-2.5 py-1 text-xs text-[#1C1B19] focus:outline-none"
@@ -803,7 +800,7 @@ export function FinanceView() {
                           onClick={() => {
                             setEditExpenseId(ex.id)
                             setEditExpTitle(ex.title)
-                            setEditExpAmount(String(ex.amount))
+                            setEditExpAmount(formatTryInput(ex.amount))
                             setEditExpCat(ex.category)
                           }}
                           className="opacity-0 transition group-hover:opacity-100 text-[#9A968E] hover:text-[#1C1B19]"

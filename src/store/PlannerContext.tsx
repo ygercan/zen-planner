@@ -1,11 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  createEmptyState,
-  createSeedData,
-  DEFAULT_MODULES,
-  DEFAULT_TODAY_LAYOUT,
-  seedData,
-} from '../data/seedData'
+import { createEmptyState, createSeedData, DEFAULT_MODULES, DEFAULT_TODAY_LAYOUT, seedData } from '../data/seedData'
+import { roundCurrency } from '../utils/currency'
 import {
   BentoCardConfig,
   BentoCardId,
@@ -704,11 +699,15 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
     addExpense: (title, amount, category, date) => {
       const clean = title.trim()
-      if (!clean || amount <= 0) return
+      const cleanAmt = roundCurrency(amount)
+      if (!clean || cleanAmt <= 0) return
       const targetDate = date || getTodayIso()
       setState((prev) => ({
         ...prev,
-        expenses: [{ id: uid('ex'), date: targetDate, title: clean, category, amount }, ...prev.expenses],
+        expenses: [
+          { id: uid('ex'), date: targetDate, title: clean, category, amount: cleanAmt },
+          ...prev.expenses,
+        ],
       }))
     },
 
@@ -721,7 +720,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
                 ...e,
                 ...patch,
                 title: patch.title !== undefined ? patch.title.trim() || e.title : e.title,
-                amount: patch.amount !== undefined && patch.amount > 0 ? patch.amount : e.amount,
+                amount:
+                  patch.amount !== undefined && patch.amount > 0
+                    ? roundCurrency(patch.amount)
+                    : e.amount,
               }
             : e,
         ),
@@ -732,12 +734,13 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
     addIncome: (title, amount, category, date) => {
       const clean = title.trim()
-      if (!clean || amount <= 0) return
+      const cleanAmt = roundCurrency(amount)
+      if (!clean || cleanAmt <= 0) return
       const targetDate = date || getTodayIso()
       setState((prev) => ({
         ...prev,
         incomes: [
-          { id: uid('inc'), date: targetDate, title: clean, category, amount },
+          { id: uid('inc'), date: targetDate, title: clean, category, amount: cleanAmt },
           ...(prev.incomes ?? []),
         ],
       }))
@@ -752,7 +755,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
                 ...inc,
                 ...patch,
                 title: patch.title !== undefined ? patch.title.trim() || inc.title : inc.title,
-                amount: patch.amount !== undefined && patch.amount > 0 ? patch.amount : inc.amount,
+                amount:
+                  patch.amount !== undefined && patch.amount > 0
+                    ? roundCurrency(patch.amount)
+                    : inc.amount,
               }
             : inc,
         ),
@@ -772,12 +778,13 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
 
     addBill: (name, amount, dueDay) => {
       const clean = name.trim()
-      if (!clean || amount <= 0) return
+      const cleanAmt = roundCurrency(amount)
+      if (!clean || cleanAmt <= 0) return
       setState((prev) => ({
         ...prev,
         bills: [
           ...prev.bills,
-          { id: uid('b'), name: clean, amount, dueDay: Math.max(1, Math.min(31, dueDay)), paid: false },
+          { id: uid('b'), name: clean, amount: cleanAmt, dueDay: Math.max(1, Math.min(31, dueDay)), paid: false },
         ],
       }))
     },
@@ -791,7 +798,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
                 ...b,
                 ...patch,
                 name: patch.name !== undefined ? patch.name.trim() || b.name : b.name,
-                amount: patch.amount !== undefined && patch.amount > 0 ? patch.amount : b.amount,
+                amount:
+                  patch.amount !== undefined && patch.amount > 0
+                    ? roundCurrency(patch.amount)
+                    : b.amount,
                 dueDay:
                   patch.dueDay !== undefined ? Math.max(1, Math.min(31, patch.dueDay)) : b.dueDay,
               }
@@ -805,8 +815,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     setFinanceTargets: (monthlyBudget, monthlyIncome) =>
       setState((prev) => ({
         ...prev,
-        monthlyBudget: Math.max(0, Math.round(monthlyBudget)),
-        monthlyIncome: Math.max(0, Math.round(monthlyIncome)),
+        monthlyBudget: Math.max(0, roundCurrency(monthlyBudget)),
+        monthlyIncome: Math.max(0, roundCurrency(monthlyIncome)),
       })),
 
     modules: normalizeModules(state.modules),

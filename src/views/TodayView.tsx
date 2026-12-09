@@ -24,6 +24,7 @@ import {
   TabId,
   Task,
 } from '../types/planner'
+import { formatTry } from '../utils/currency'
 import {
   formatMonthLabel,
   getDayOfWeekIndex,
@@ -31,11 +32,6 @@ import {
   getTodayIso,
   getWeekRangeLabel,
 } from '../utils/date'
-
-function formatTry(amount: number): string {
-  const abs = Math.round(Math.abs(amount)).toLocaleString('tr-TR')
-  return amount < 0 ? `-₺${abs}` : `₺${abs}`
-}
 
 export function TodayView({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const {

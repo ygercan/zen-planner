@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer, X } from 'lucide-react'
 import { BillItem, ExpenseCategory, ExpenseItem, IncomeItem } from '../types/planner'
+import { formatTry as formatTL } from '../utils/currency'
 import { formatMonthLabel, getTodayIso } from '../utils/date'
 
 const CAT_COLORS: Record<ExpenseCategory, string> = {
@@ -10,10 +11,6 @@ const CAT_COLORS: Record<ExpenseCategory, string> = {
   Ulaşım: '#5E97B8',
   Kişisel: '#9A8AC4',
   Faturalar: '#D97E6A',
-}
-
-function formatTL(val: number): string {
-  return `₺${val.toLocaleString('tr-TR')}`
 }
 
 export function FinanceReportModal({
