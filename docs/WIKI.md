@@ -72,7 +72,9 @@ Görsel referanslar [docs/refs/README.md](./refs/README.md) altında tutulur (`r
 
 ---
 
-## 6. Yol Haritası
-* **Faz 2 (`v0.6.0`):** `Bugün` için **12 sütunlu Sürüklenebilir & Boyutlandırılabilir Bento Grid** motoru tamamlandı (`v0.6.0`). Görsel tema/cam yüzey dokuları (`ref-01` / `ref-02`) referans koleksiyonu tamamlanınca ayrı bir görsel cila güncellemesine ertelendi.
-* **Faz 3 (`v0.7.0`):** **Supabase Auth + Offline-first Senkronizasyon** + **Cloudflare Pages Web/PWA** yayını (Windows, macOS, Web ve Mobil tek hesapta birleşir).
-* **Faz 4 (`v1.0.0`):** Tauri v2 Mobile (iOS / Android) + yerel hatırlatıcı bildirimler.
+## 6. Yol Haritası (Local-First Milestone Modeli)
+* **Milestone 0 – 1 (Tamamlandı):** Mevcut sistem koruması, demo vs gerçek kullanıcı verisi ayrımı (`clearAllData`), mobil PWA düzeni (`Takvim`, `Alışkanlıklar`, `İş` ileri tarihli görevler, sadeleştirilmiş `%` göstergeleri ve GitHub Pages yayını).
+* **Milestone 2 (Aktif):** Gerçek çevrimdışı PWA (`vite-plugin-pwa` / Workbox Service Worker ile internet yokken açılış) + gerçek kullanım senaryolarının test edilmesi.
+* **Milestone 3 – 4 (Sonraki):** Yerel veri güvenilirliği ve Ortak Veri Katmanı (`Dexie / IndexedDB` + Repository katmanı + kayıpsız `localStorage` migrasyonu + ISO zaman damgaları + kayıt hatası uyarısı).
+* **Milestone 5:** Tek kullanıcı hesaplı, isteğe bağlı kapatılabilen cihazlar arası senkronizasyon (`updated_at`, `deleted_at`, `device_id`, çakışma çözümü).
+* **Milestone 6:** macOS Tauri sürümü + gerekirse Tauri Mobile (iOS / Android) + görsel yüzey dokuları (`ref-01` / `ref-02`).
